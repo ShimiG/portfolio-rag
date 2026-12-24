@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "fetch": "node scripts/fetch-sources.js",
     "normalize": "node scripts/normalize.js",
-    "chunk": "node scripts/chunk.js"
+    "chunk": "node scripts/chunk.js",
+    "build": "node scripts/build-index.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
