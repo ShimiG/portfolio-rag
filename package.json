@@ -14,7 +14,9 @@
     "fetch": "node scripts/fetch-sources.js",
     "normalize": "node scripts/normalize.js",
     "chunk": "node scripts/chunk.js",
-    "build": "node scripts/build-index.js",
+    "build": "node scripts/build-index.js && node scripts/build-site.js",
+    "build:site": "node scripts/build-site.js",
+    "serve": "node scripts/serve.js",
     "eval": "node eval/run-eval.js"
   },
   "devDependencies": {

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask about Shimi's projects</title>
+<meta name="description" content="Search Shimi's project documentation. Results are passages from the docs, not generated answers.">
+<style>
+  :root {
+    --bg: #F2F5F7; --panel: #E4EBEF; --fg: #13212C; --muted: #4D5E6B; --line: #C9D4DB;
+    --accent: #0A6767; --accent-fg: #FFFFFF; --signal: #A85F00; --stage: #FFFFFF;
+    --display: "Bricolage Grotesque", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0E151B; --panel: #17212A; --fg: #E3EAEF; --muted: #96A6B2; --line: #2A3843;
+      --accent: #5CC8BD; --accent-fg: #06201E; --signal: #F0B84A; --stage: #0E151B; color-scheme: dark; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.6; }
+  main { max-width: 40rem; margin: 0 auto; padding: 3rem 16px; }
+  h1 { font-family: var(--display); font-size: clamp(2rem, 6vw, 3rem); line-height: 1; letter-spacing: -0.02em; margin: 0 0 1rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask about Shimi's projects</h1>
+  <p>This page demonstrates the search used on <a href="https://shimig.github.io/portfolio-html/docs/">Shimi's portfolio</a>. Open it with the button in the corner and ask a question about any project.</p>
+  <p>Everything runs in your browser: the model and the index load from this site, and your question is never sent anywhere. Results are passages from the project documentation, not generated answers.</p>
+  <p><a href="https://github.com/ShimiG/portfolio-rag">How it works</a></p>
+</main>
+<script type="module" src="src/chat-widget/chat-widget.js"></script>
+<portfolio-rag-chat></portfolio-rag-chat>
+</body>
+</html>
