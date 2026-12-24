@@ -1,0 +1,7 @@
+node_modules/
+# Fetched source documents and downloaded model files. Rebuilt on every run.
+.cache/
+# Build output deployed to GitHub Pages.
+dist/
+.env
+.env.*
