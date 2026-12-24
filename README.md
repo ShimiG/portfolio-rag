@@ -18,7 +18,9 @@ Status: under construction. This README is filled in phase by phase; the full ar
 | `npm run fetch` | Downloads the documents listed in `config.js` from each source repository into `.cache/sources/`. |
 | `npm run normalize` | Cleans the fetched documents, extracts one overview per project from the portfolio page, and writes `.cache/documents.json`. Run after `fetch`. |
 | `npm run chunk` | Splits `.cache/documents.json` into chunks and writes `.cache/chunks.json`, printing chunk counts and token sizes. Downloads the model's tokenizer on first run. Run after `normalize`. |
-| `npm run build` | Runs the whole pipeline (fetch, normalize, chunk, embed) and writes `dist/vectors.json`. `--no-fetch` reuses the fetched sources. |
+| `npm run build` | Runs the whole pipeline (fetch, normalize, chunk, embed), writes `dist/vectors.json`, then assembles the static site in `dist/`. |
+| `npm run build:site` | Assembles the static site only, from an existing `dist/vectors.json`. |
+| `npm run serve` | Serves `dist/` on http://localhost:8080 for manual testing. |
 | `npm run eval` | Builds an index from the fetched sources and reports retrieval quality. `--model`, `--chunk`, `--overlap` and `--threshold` override the config; `--sweep` compares settings; `--min-recall 0.8` exits with an error below that recall@5. |
 
 ## What goes into the index
@@ -128,6 +130,26 @@ Two of the five misses ("Did AI just build" for LinkedIn post pipeline and this 
 Project focus was compared with the eval: filtering, boosting named-project chunks by 0.05, and no focus all reach recall@5 88% (MRR 0.682, 0.681 and 0.679). Filtering was kept because it guarantees that a question about one project never shows another project's facts, and the eval shows it costs nothing. Collapsing duplicates raised recall@5 from 85% to 88%, because it frees result slots.
 
 Future work, out of scope for v1: reranking with a cross-encoder (retrieve wide, rerank, keep the best few) and hybrid keyword and vector search, for exact terms such as library names.
+
+## The chat widget
+
+`<portfolio-rag-chat>` is a web component with no framework, because the portfolio is one plain HTML file with inline CSS and no build step. It uses the portfolio's colour and font variables when they are present on the page, so it matches the site in light and dark mode, and falls back to the same values otherwise.
+
+To add it to a page on shimig.github.io:
+
+```html
+<script type="module" src="https://shimig.github.io/portfolio-rag/src/chat-widget/chat-widget.js"></script>
+<portfolio-rag-chat></portfolio-rag-chat>
+```
+
+- **Lazy loading.** Visitors who never open the panel download only the small widget modules. On first open, the runtime, the model (about 32 MB, cached by the browser) and the index load, with a progress message.
+- **Self-hosted, no third parties.** transformers.js, the ONNX runtime files and the model files are served from this site, and remote model loading is switched off. In a browser test the page contacted no host other than its own.
+- **Privacy.** Questions never leave the browser. There is no server, no analytics and no tracking.
+- **Honest results.** Each result shows the project, the section, the passage as plain text (never parsed as HTML) and a "Read more" link to the source on GitHub. A visible note says the results are passages from the documentation, not generated answers. Below the threshold the panel says it could not find the answer and links to every project.
+- **Accessibility.** Keyboard usable (the panel opens with focus in the question box, Escape closes it and returns focus to the button), visible focus outlines, live regions for status and results, labelled controls, and a layout that fits a 360-pixel-wide phone.
+- **Limits.** Questions are capped at 300 characters.
+
+Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX runtime (25.6 MB). Every file is checked against GitHub Pages' 100 MB file limit at build time.
 
 ## Layout
 
