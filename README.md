@@ -17,6 +17,7 @@ Status: under construction. This README is filled in phase by phase; the full ar
 | `npm run lint` | Runs ESLint. |
 | `npm run fetch` | Downloads the documents listed in `config.js` from each source repository into `.cache/sources/`. |
 | `npm run normalize` | Cleans the fetched documents, extracts one overview per project from the portfolio page, and writes `.cache/documents.json`. Run after `fetch`. |
+| `npm run chunk` | Splits `.cache/documents.json` into chunks and writes `.cache/chunks.json`, printing chunk counts and token sizes. Downloads the model's tokenizer on first run. Run after `normalize`. |
 
 ## What goes into the index
 
@@ -27,6 +28,16 @@ The portfolio page contributes only a short overview per project (description, p
 Hand-written documents in `corpus/overview/` are indexed only after Shimi approves them, by adding the file name to `APPROVED_OVERVIEWS` in `config.js`. An unlisted file is reported and skipped.
 
 Sources are fetched with shallow, sparse git clones of public repositories, so the build needs no access token.
+
+## Chunking
+
+1. Documents are split on Markdown headings first, because headings are where topics change. Every `PROJECT_FAQ.md` uses the same headings, so their sections give consistent chunk boundaries across projects. The older heading "How AI was used" is mapped to the standard "How AI was used in development".
+2. A section longer than the limit is packed into chunks block by block (paragraphs, lists, tables, code). A block that is too long on its own is split by lines, then sentences, then words.
+3. Consecutive chunks of one section repeat about 15% of the limit, so an idea on a boundary appears whole in at least one chunk. The overlap shrinks when the next block is large, so it never pushes a chunk past the limit.
+4. Each chunk is embedded with a contextual header, "{Project} - {Section}", so it keeps its context even when the text says "it". For documents such as decision records and eval reports, the document title is part of the section name.
+5. Size is measured in tokens with the embedding model's own tokenizer, on exactly the text that is embedded, including the special tokens the model adds. The limit is `CHUNKING.maxTokens` (320), safely below the model's 512-token input limit, past which text would be silently cut off.
+
+Chunk size and overlap are set in `config.js` and will be tuned with the eval.
 
 ## Layout
 
