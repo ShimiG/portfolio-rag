@@ -16,10 +16,15 @@ Status: under construction. This README is filled in phase by phase; the full ar
 | `npm test` | Runs the unit tests with Node's built-in test runner. |
 | `npm run lint` | Runs ESLint. |
 | `npm run fetch` | Downloads the documents listed in `config.js` from each source repository into `.cache/sources/`. |
+| `npm run normalize` | Cleans the fetched documents, extracts one overview per project from the portfolio page, and writes `.cache/documents.json`. Run after `fetch`. |
 
 ## What goes into the index
 
 Only documentation is indexed, never source code. Each project's include list in `config.js` names the files (README, PROJECT_FAQ.md, evaluation results, decision records, changelogs, release notes). A global exclusion list keeps out environment files, secret-like file names, internal planning material (planning chats, progress logs, `PLAN.md`, `CLAUDE.md`), agent definitions and security reports. Every fetched document is also scanned for known credential formats, and the build stops if one is found. Everything indexed is published in the static index, so anything that should not be public must stay off the include lists.
+
+The portfolio page contributes only a short overview per project (description, pipeline and stack). Its design-choice bullets are left out because the READMEs already cover them, and indexing both would fill the results with the same fact twice.
+
+Hand-written documents in `corpus/overview/` are indexed only after Shimi approves them, by adding the file name to `APPROVED_OVERVIEWS` in `config.js`. An unlisted file is reported and skipped.
 
 Sources are fetched with shallow, sparse git clones of public repositories, so the build needs no access token.
 
