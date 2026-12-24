@@ -1,0 +1,136 @@
+/**
+ * Single source of configuration for the build, the eval and the browser
+ * retriever. Everything that a later phase tunes (model, chunk size, overlap,
+ * k, threshold) lives here so experiments change one file.
+ */
+
+/** Owner of every source repository. */
+export const OWNER = 'ShimiG';
+
+/** Branch read from every source repository. */
+export const SOURCE_BRANCH = 'HEAD';
+
+/**
+ * Embedding model. The candidate below is provisional: Phase 4 verifies its
+ * limits and Phase 5 chooses between it and Xenova/all-MiniLM-L6-v2 using the
+ * eval results.
+ */
+export const MODEL = {
+  id: 'Xenova/bge-small-en-v1.5',
+  revision: 'main',
+  dimension: 384,
+  // Prefix the model card recommends for retrieval queries. Passages get none.
+  queryPrefix: 'Represent this sentence for searching relevant passages: ',
+  passagePrefix: '',
+  maxInputTokens: 512,
+};
+
+export const CHUNKING = {
+  // Upper bound in model tokens, kept safely below MODEL.maxInputTokens.
+  maxTokens: 320,
+  // Share of maxTokens repeated between consecutive chunks of one section.
+  overlap: 0.15,
+};
+
+export const RETRIEVAL = {
+  topK: 5,
+  displayK: 3,
+  // Provisional. Calibrated with the eval in Phase 5.
+  threshold: 0.5,
+  maxQuestionLength: 300,
+};
+
+/**
+ * Paths that never enter the corpus, whatever a project's include list says.
+ * Matched against the path inside the source repository.
+ */
+export const GLOBAL_EXCLUDE = [
+  '**/.env',
+  '**/.env.*',
+  '**/*secret*',
+  '**/*credential*',
+  '**/*.pem',
+  '**/*.key',
+  '**/node_modules/**',
+  '**/.git/**',
+  // Internal planning and agent material, not relevant to visitors.
+  '**/CLAUDE.md',
+  '**/PLAN.md',
+  '**/.claude/**',
+  '**/docs/history/**',
+  '**/*-progress.md',
+  '**/reports/security/**',
+];
+
+/** File types allowed into the corpus. Source code is never indexed. */
+export const ALLOWED_EXTENSIONS = ['.md', '.html'];
+
+/**
+ * Projects in the corpus.
+ * - id: stable identifier, matches the article id on the portfolio page.
+ * - repo: source repository, or null when the documents live in this repo.
+ * - include: paths (globs) to index from that repository.
+ * - aliases: other names visitors may use, for project focus at query time.
+ */
+export const PROJECTS = [
+  {
+    id: 'is-it-real',
+    name: 'Is It Real?',
+    repo: 'is-it-real',
+    aliases: ['is it real', 'isitreal', 'is-it-real'],
+    include: [
+      'README.md',
+      'PROJECT_FAQ.md',
+      'EVAL.md',
+      'docs/decisions/*.md',
+      'docs/eval/*-results.md',
+      'apps/extension/README.md',
+      'plugin/README.md',
+    ],
+  },
+  {
+    id: 'music-manager',
+    name: 'Music Manager',
+    repo: 'music-manager',
+    aliases: ['music manager', 'music-manager', 'youtube-music', 'youtube music'],
+    include: ['README.md', 'PROJECT_FAQ.md', 'CHANGELOG.md', 'docs/releases/*.md'],
+  },
+  {
+    id: 'job-agents',
+    name: 'Job Agents',
+    repo: 'job-search-agent-wf',
+    aliases: ['job agents', 'job agent', 'job-search-agent-wf', 'job search agent'],
+    include: ['README.md', 'PROJECT_FAQ.md', 'evals/README.md'],
+  },
+  {
+    id: 'linkedin-pipeline',
+    name: 'LinkedIn post pipeline',
+    repo: 'linkedin-post-pipeline',
+    aliases: ['linkedin post pipeline', 'linkedin-post-pipeline', 'linkedin pipeline', 'linkedin'],
+    include: ['README.md', 'PROJECT_FAQ.md'],
+  },
+  {
+    id: 'readme-autoupdate',
+    name: 'readme-autoupdate',
+    repo: 'readme-autoupdate',
+    aliases: ['readme-autoupdate', 'readme autoupdate', 'readme auto-update', 'readme auto update'],
+    include: ['README.md', 'PROJECT_FAQ.md'],
+  },
+  {
+    id: 'portfolio-rag',
+    name: 'Portfolio RAG chatbot',
+    repo: null,
+    aliases: ['portfolio rag', 'portfolio-rag', 'rag chatbot', 'this chatbot', 'the chatbot'],
+    include: ['README.md', 'PROJECT_FAQ.md'],
+  },
+];
+
+/** The portfolio page supplies one short overview chunk per project. */
+export const PORTFOLIO = {
+  repo: 'portfolio-html',
+  page: 'docs/index.html',
+  siteUrl: 'https://shimig.github.io/portfolio-html/docs/',
+};
+
+/** Projects that must have a PROJECT_FAQ.md. A missing one is reported. */
+export const FAQ_FILE = 'PROJECT_FAQ.md';

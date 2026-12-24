@@ -1,0 +1,24 @@
+{
+  "name": "portfolio-rag",
+  "version": "0.1.0",
+  "description": "Retrieval-only chatbot over Shimi's project documentation, served as static files on GitHub Pages",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.js\"",
+    "lint": "eslint .",
+    "fetch": "node scripts/fetch-sources.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1"
+  },
+  "dependencies": {
+    "picomatch": "4.0.7"
+  }
+}
