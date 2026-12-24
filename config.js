@@ -17,7 +17,9 @@ export const SOURCE_BRANCH = 'HEAD';
  */
 export const MODEL = {
   id: 'Xenova/bge-small-en-v1.5',
-  revision: 'main',
+  // Pinned commit of the model repository on Hugging Face, so the build and
+  // the browser always load identical files.
+  revision: 'ea104dacec62c0de699686887e3f920caeb4f3e3',
   dimension: 384,
   // Prefix the model card recommends for retrieval queries. Passages get none.
   queryPrefix: 'Represent this sentence for searching relevant passages: ',
