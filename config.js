@@ -135,7 +135,10 @@ export const GENERAL = { id: 'general', name: "Shimi's way of working" };
  * Hand-written documents in corpus/overview/ that Shimi has approved for
  * publication. A file there that is not listed is left out of the index.
  */
-export const APPROVED_OVERVIEWS = [];
+export const APPROVED_OVERVIEWS = [
+  // Approved by Shimi on 2026-12-24.
+  'ai-workflow.md',
+];
 
 /** The portfolio page supplies one short overview chunk per project. */
 export const PORTFOLIO = {
