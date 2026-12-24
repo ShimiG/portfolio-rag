@@ -11,21 +11,48 @@ export const OWNER = 'ShimiG';
 export const SOURCE_BRANCH = 'HEAD';
 
 /**
- * Embedding model. The candidate below is provisional: Phase 4 verifies its
- * limits and Phase 5 chooses between it and Xenova/all-MiniLM-L6-v2 using the
- * eval results.
+ * Candidate embedding models, with values checked against each model's own
+ * files on Hugging Face (config, tokenizer, sentence-transformers settings)
+ * on 2026-12-24. Both give 384-dimensional vectors.
+ *
+ * - bge-small-en-v1.5: CLS pooling, 512-token input, a recommended prefix
+ *   for retrieval queries, 34.0 MB quantized ONNX file.
+ * - all-MiniLM-L6-v2: mean pooling, used at 256 tokens (its
+ *   sentence-transformers setting; text past that is cut off), no prefix,
+ *   23.0 MB quantized ONNX file.
  */
-export const MODEL = {
-  id: 'Xenova/bge-small-en-v1.5',
-  // Pinned commit of the model repository on Hugging Face, so the build and
-  // the browser always load identical files.
-  revision: 'ea104dacec62c0de699686887e3f920caeb4f3e3',
-  dimension: 384,
-  // Prefix the model card recommends for retrieval queries. Passages get none.
-  queryPrefix: 'Represent this sentence for searching relevant passages: ',
-  passagePrefix: '',
-  maxInputTokens: 512,
+export const MODELS = {
+  'bge-small': {
+    id: 'Xenova/bge-small-en-v1.5',
+    // Pinned commit of the model repository on Hugging Face, so the build and
+    // the browser always load identical files.
+    revision: 'ea104dacec62c0de699686887e3f920caeb4f3e3',
+    dimension: 384,
+    pooling: 'cls',
+    // 8-bit quantized weights (onnx/model_quantized.onnx).
+    dtype: 'q8',
+    // Prefix the model card recommends for retrieval queries. Passages get none.
+    queryPrefix: 'Represent this sentence for searching relevant passages: ',
+    passagePrefix: '',
+    maxInputTokens: 512,
+  },
+  'minilm': {
+    id: 'Xenova/all-MiniLM-L6-v2',
+    revision: '751bff37182d3f1213fa05d7196b954e230abad9',
+    dimension: 384,
+    pooling: 'mean',
+    dtype: 'q8',
+    queryPrefix: '',
+    passagePrefix: '',
+    maxInputTokens: 256,
+  },
 };
+
+/**
+ * The model used by the build and the browser. Provisional until the eval in
+ * Phase 5 compares the candidates.
+ */
+export const MODEL = MODELS['bge-small'];
 
 export const CHUNKING = {
   // Upper bound in model tokens, kept safely below MODEL.maxInputTokens.

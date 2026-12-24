@@ -18,6 +18,7 @@ Status: under construction. This README is filled in phase by phase; the full ar
 | `npm run fetch` | Downloads the documents listed in `config.js` from each source repository into `.cache/sources/`. |
 | `npm run normalize` | Cleans the fetched documents, extracts one overview per project from the portfolio page, and writes `.cache/documents.json`. Run after `fetch`. |
 | `npm run chunk` | Splits `.cache/documents.json` into chunks and writes `.cache/chunks.json`, printing chunk counts and token sizes. Downloads the model's tokenizer on first run. Run after `normalize`. |
+| `npm run build` | Runs the whole pipeline (fetch, normalize, chunk, embed) and writes `dist/vectors.json`. `--no-fetch` reuses the fetched sources. |
 
 ## What goes into the index
 
@@ -38,6 +39,27 @@ Sources are fetched with shallow, sparse git clones of public repositories, so t
 5. Size is measured in tokens with the embedding model's own tokenizer, on exactly the text that is embedded, including the special tokens the model adds. The limit is `CHUNKING.maxTokens` (320), safely below the model's 512-token input limit, past which text would be silently cut off.
 
 Chunk size and overlap are set in `config.js` and will be tuned with the eval.
+
+## Embeddings and the index
+
+The same library, transformers.js, embeds documents at build time in Node and questions at query time in the browser, through one shared module (`src/embedder.js`). Documents and questions must be embedded by the same model and version: vectors from different models live in unrelated spaces, and comparing them returns meaningless scores with no error. The model is therefore pinned to a commit, and `vectors.json` records the model, version, dimension, pooling, chunk size, overlap and build time at the top, so the browser can refuse an index built differently.
+
+Vectors are normalized to length 1, so cosine similarity is a plain dot product.
+
+Two candidate models, both 384-dimensional, with values checked against their files on Hugging Face:
+
+| | bge-small-en-v1.5 | all-MiniLM-L6-v2 |
+| --- | --- | --- |
+| Input limit | 512 tokens | 256 tokens (its sentence-transformers setting) |
+| Pooling | CLS token | Mean of tokens |
+| Query prefix | "Represent this sentence for searching relevant passages: " (recommended, optional in v1.5) | None |
+| Quantized ONNX file | 34.0 MB | 23.0 MB |
+
+The build currently uses bge-small-en-v1.5, because its 512-token limit fits whole FAQ sections. The final choice is made with the eval.
+
+`vectors.json` stores all vectors as one base64 string of Float32 values. That keeps full precision at about 5.3 bytes per value, against 8 to 10 bytes for decimal numbers. Rounded decimals or 8-bit quantization would be smaller but lose precision; the eval can show whether that loss matters.
+
+Current size: 472 chunks, 1,464 KB (826 KB gzipped, which is how GitHub Pages serves it).
 
 ## Layout
 
