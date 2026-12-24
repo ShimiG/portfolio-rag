@@ -1,0 +1,623 @@
+{
+  "description": "Retrieval eval. A result counts as correct when it matches any expected target: projectId, section (exact, or a parent of the chunk's section), type, or sourcePathPrefix; every given field must match. An empty expected list means nothing in the corpus answers the question, so the best score should fall below the threshold. Questions with 'pending' are reported but not scored.",
+  "questions": [
+    {
+      "id": "is-it-real-mcp",
+      "question": "Does Is It Real? connect to any external MCP services?",
+      "project": "is-it-real",
+      "expected": [
+        {
+          "projectId": "is-it-real",
+          "section": "External services and integrations"
+        }
+      ]
+    },
+    {
+      "id": "is-it-real-deployed",
+      "question": "Is Is It Real? deployed? Can people use it?",
+      "project": "is-it-real",
+      "expected": [
+        {
+          "projectId": "is-it-real",
+          "section": "Status"
+        },
+        {
+          "projectId": "is-it-real",
+          "section": "Try it (Claude plugin)"
+        },
+        {
+          "projectId": "is-it-real",
+          "section": "Try it (browser extension)"
+        }
+      ]
+    },
+    {
+      "id": "is-it-real-ai-built",
+      "question": "Did AI just build Is It Real??",
+      "project": "is-it-real",
+      "expected": [
+        {
+          "projectId": "is-it-real",
+          "section": "How AI was used in development"
+        },
+        {
+          "projectId": "general"
+        }
+      ]
+    },
+    {
+      "id": "music-manager-mcp",
+      "question": "Does Music Manager connect to any external MCP services?",
+      "project": "music-manager",
+      "expected": [
+        {
+          "projectId": "music-manager",
+          "section": "External services and integrations"
+        }
+      ]
+    },
+    {
+      "id": "music-manager-deployed",
+      "question": "Is Music Manager deployed? Can people use it?",
+      "project": "music-manager",
+      "expected": [
+        {
+          "projectId": "music-manager",
+          "section": "Status"
+        },
+        {
+          "projectId": "music-manager",
+          "section": "Running"
+        },
+        {
+          "projectId": "music-manager",
+          "sourcePathPrefix": "music-manager/docs/releases/"
+        }
+      ]
+    },
+    {
+      "id": "music-manager-ai-built",
+      "question": "Did AI just build Music Manager?",
+      "project": "music-manager",
+      "expected": [
+        {
+          "projectId": "music-manager",
+          "section": "How AI was used in development"
+        },
+        {
+          "projectId": "general"
+        }
+      ]
+    },
+    {
+      "id": "job-agents-mcp",
+      "question": "Does Job Agents connect to any external MCP services?",
+      "project": "job-agents",
+      "expected": [
+        {
+          "projectId": "job-agents",
+          "section": "External services and integrations"
+        }
+      ]
+    },
+    {
+      "id": "job-agents-deployed",
+      "question": "Is Job Agents deployed? Can people use it?",
+      "project": "job-agents",
+      "expected": [
+        {
+          "projectId": "job-agents",
+          "section": "Status"
+        },
+        {
+          "projectId": "job-agents",
+          "section": "Hosted demo"
+        },
+        {
+          "projectId": "job-agents",
+          "section": "Quick start"
+        }
+      ]
+    },
+    {
+      "id": "job-agents-ai-built",
+      "question": "Did AI just build Job Agents?",
+      "project": "job-agents",
+      "expected": [
+        {
+          "projectId": "job-agents",
+          "section": "How AI was used in development"
+        },
+        {
+          "projectId": "general"
+        }
+      ]
+    },
+    {
+      "id": "linkedin-pipeline-mcp",
+      "question": "Does the LinkedIn post pipeline connect to any external MCP services?",
+      "project": "linkedin-pipeline",
+      "expected": [],
+      "pending": "No PROJECT_FAQ.md yet, and no document mentions MCP."
+    },
+    {
+      "id": "linkedin-pipeline-deployed",
+      "question": "Is the LinkedIn post pipeline deployed? Can people use it?",
+      "project": "linkedin-pipeline",
+      "expected": [
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Introduction"
+        },
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Using it"
+        },
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Setup (once, about 20 minutes)"
+        }
+      ]
+    },
+    {
+      "id": "linkedin-pipeline-ai-built",
+      "question": "Did AI just build the LinkedIn post pipeline?",
+      "project": "linkedin-pipeline",
+      "expected": [
+        {
+          "projectId": "general"
+        }
+      ]
+    },
+    {
+      "id": "readme-autoupdate-mcp",
+      "question": "Does readme-autoupdate connect to any external MCP services?",
+      "project": "readme-autoupdate",
+      "expected": [
+        {
+          "projectId": "readme-autoupdate",
+          "section": "External services and integrations"
+        },
+        {
+          "projectId": "readme-autoupdate",
+          "section": "Safety"
+        }
+      ]
+    },
+    {
+      "id": "readme-autoupdate-deployed",
+      "question": "Is readme-autoupdate deployed? Can people use it?",
+      "project": "readme-autoupdate",
+      "expected": [
+        {
+          "projectId": "readme-autoupdate",
+          "section": "Status"
+        },
+        {
+          "projectId": "readme-autoupdate",
+          "section": "Setup"
+        }
+      ]
+    },
+    {
+      "id": "readme-autoupdate-ai-built",
+      "question": "Did AI just build readme-autoupdate?",
+      "project": "readme-autoupdate",
+      "expected": [
+        {
+          "projectId": "readme-autoupdate",
+          "section": "How AI was used in development"
+        },
+        {
+          "projectId": "general"
+        }
+      ]
+    },
+    {
+      "id": "portfolio-rag-mcp",
+      "question": "Does the portfolio RAG chatbot connect to any external MCP services?",
+      "project": "portfolio-rag",
+      "expected": [],
+      "pending": "No PROJECT_FAQ.md yet, and no document mentions MCP."
+    },
+    {
+      "id": "portfolio-rag-deployed",
+      "question": "Is the portfolio RAG chatbot deployed? Can people use it?",
+      "project": "portfolio-rag",
+      "expected": [
+        {
+          "projectId": "portfolio-rag",
+          "section": "Introduction"
+        }
+      ]
+    },
+    {
+      "id": "portfolio-rag-ai-built",
+      "question": "Did AI just build the portfolio RAG chatbot?",
+      "project": "portfolio-rag",
+      "expected": [
+        {
+          "projectId": "general"
+        }
+      ]
+    },
+    {
+      "id": "is-it-real-extension",
+      "question": "How do I install the Is It Real? browser extension?",
+      "project": "is-it-real",
+      "expected": [
+        {
+          "projectId": "is-it-real",
+          "section": "Try it (browser extension)"
+        },
+        {
+          "projectId": "is-it-real",
+          "section": "Is It Real? (browser extension)"
+        }
+      ]
+    },
+    {
+      "id": "is-it-real-offline",
+      "question": "Does Is It Real? send my images to a cloud service?",
+      "project": "is-it-real",
+      "expected": [
+        {
+          "projectId": "is-it-real",
+          "section": "0003: Offline only; no bring-your-own-key cloud APIs"
+        },
+        {
+          "projectId": "is-it-real",
+          "section": "External services and integrations"
+        },
+        {
+          "projectId": "is-it-real",
+          "section": "Overview"
+        }
+      ]
+    },
+    {
+      "id": "is-it-real-accuracy",
+      "question": "How accurate is Is It Real? at detecting AI-written text?",
+      "project": "is-it-real",
+      "expected": [
+        {
+          "projectId": "is-it-real",
+          "section": "Evaluation"
+        },
+        {
+          "projectId": "is-it-real",
+          "section": "M2 results: language-model text detector"
+        },
+        {
+          "projectId": "is-it-real",
+          "section": "M1 results: scam rules and Tier 0 text statistics"
+        }
+      ]
+    },
+    {
+      "id": "is-it-real-human",
+      "question": "Can Is It Real? tell me that a photo is real?",
+      "project": "is-it-real",
+      "expected": [
+        {
+          "projectId": "is-it-real",
+          "section": "0002: Four outcome levels; never say \"Human\""
+        },
+        {
+          "projectId": "is-it-real",
+          "type": "overview"
+        }
+      ]
+    },
+    {
+      "id": "music-manager-services",
+      "question": "Which streaming services does Music Manager support?",
+      "project": "music-manager",
+      "expected": [
+        {
+          "projectId": "music-manager",
+          "section": "Introduction"
+        },
+        {
+          "projectId": "music-manager",
+          "section": "Overview"
+        },
+        {
+          "projectId": "music-manager",
+          "type": "overview"
+        }
+      ]
+    },
+    {
+      "id": "music-manager-matching",
+      "question": "How does Music Manager match a track to a YouTube upload?",
+      "project": "music-manager",
+      "expected": [
+        {
+          "projectId": "music-manager",
+          "section": "Matching engine (match-mode sources)"
+        }
+      ]
+    },
+    {
+      "id": "music-manager-run",
+      "question": "How do I run Music Manager on my own computer?",
+      "project": "music-manager",
+      "expected": [
+        {
+          "projectId": "music-manager",
+          "section": "Prerequisites"
+        },
+        {
+          "projectId": "music-manager",
+          "section": "Setup"
+        },
+        {
+          "projectId": "music-manager",
+          "section": "Running"
+        }
+      ]
+    },
+    {
+      "id": "music-manager-stack",
+      "question": "What is Music Manager built with?",
+      "project": "music-manager",
+      "expected": [
+        {
+          "projectId": "music-manager",
+          "section": "Tech stack"
+        },
+        {
+          "projectId": "music-manager",
+          "type": "overview"
+        },
+        {
+          "projectId": "music-manager",
+          "section": "Architecture"
+        }
+      ]
+    },
+    {
+      "id": "job-agents-cost",
+      "question": "How much does it cost to run Job Agents?",
+      "project": "job-agents",
+      "expected": [
+        {
+          "projectId": "job-agents",
+          "section": "Costs"
+        },
+        {
+          "projectId": "job-agents",
+          "section": "Where jobs come from > Which applications get callbacks, and what it costs"
+        }
+      ]
+    },
+    {
+      "id": "job-agents-local",
+      "question": "Can Job Agents run on local models instead of a cloud API?",
+      "project": "job-agents",
+      "expected": [
+        {
+          "projectId": "job-agents",
+          "section": "Local models (Ollama)"
+        }
+      ]
+    },
+    {
+      "id": "job-agents-submitter-limits",
+      "question": "What will the Job Agents Submitter refuse to do?",
+      "project": "job-agents",
+      "expected": [
+        {
+          "projectId": "job-agents",
+          "section": "How each agent works > Submitter > Things it will not do"
+        }
+      ]
+    },
+    {
+      "id": "job-agents-sources",
+      "question": "Where does Job Agents find job postings?",
+      "project": "job-agents",
+      "expected": [
+        {
+          "projectId": "job-agents",
+          "section": "Where jobs come from"
+        },
+        {
+          "projectId": "job-agents",
+          "type": "overview"
+        }
+      ]
+    },
+    {
+      "id": "linkedin-cost",
+      "question": "What does the LinkedIn post pipeline cost to run?",
+      "project": "linkedin-pipeline",
+      "expected": [
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Costs and limits"
+        }
+      ]
+    },
+    {
+      "id": "linkedin-approve",
+      "question": "How do I approve a post in the LinkedIn post pipeline?",
+      "project": "linkedin-pipeline",
+      "expected": [
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Using it"
+        },
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Introduction"
+        },
+        {
+          "projectId": "linkedin-pipeline",
+          "type": "overview"
+        }
+      ]
+    },
+    {
+      "id": "linkedin-secrets",
+      "question": "Where does the LinkedIn post pipeline keep API keys?",
+      "project": "linkedin-pipeline",
+      "expected": [
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Rule zero"
+        },
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Setup (once, about 20 minutes) > 4. Secrets and variables"
+        }
+      ]
+    },
+    {
+      "id": "readme-tokens",
+      "question": "How does readme-autoupdate keep token costs low?",
+      "project": "readme-autoupdate",
+      "expected": [
+        {
+          "projectId": "readme-autoupdate",
+          "section": "How it works > Keeping token use low"
+        }
+      ]
+    },
+    {
+      "id": "readme-safety",
+      "question": "Can readme-autoupdate change code in my repositories?",
+      "project": "readme-autoupdate",
+      "expected": [
+        {
+          "projectId": "readme-autoupdate",
+          "section": "Safety"
+        }
+      ]
+    },
+    {
+      "id": "readme-portfolio",
+      "question": "What does the portfolio auto-update in readme-autoupdate do?",
+      "project": "readme-autoupdate",
+      "expected": [
+        {
+          "projectId": "readme-autoupdate",
+          "section": "Portfolio auto-update"
+        },
+        {
+          "projectId": "readme-autoupdate",
+          "type": "overview"
+        }
+      ]
+    },
+    {
+      "id": "rag-chunking",
+      "question": "How does the portfolio chatbot split documents into chunks?",
+      "project": "portfolio-rag",
+      "expected": [
+        {
+          "projectId": "portfolio-rag",
+          "section": "Chunking"
+        }
+      ]
+    },
+    {
+      "id": "rag-code",
+      "question": "Does the portfolio chatbot index source code?",
+      "project": "portfolio-rag",
+      "expected": [
+        {
+          "projectId": "portfolio-rag",
+          "section": "What goes into the index"
+        }
+      ]
+    },
+    {
+      "id": "general-languages",
+      "question": "What programming languages does Shimi work with?",
+      "project": null,
+      "expected": [
+        {
+          "type": "overview"
+        },
+        {
+          "projectId": "music-manager",
+          "section": "Tech stack"
+        }
+      ]
+    },
+    {
+      "id": "general-ai",
+      "question": "Does Shimi use AI to code?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general"
+        }
+      ]
+    },
+    {
+      "id": "general-review",
+      "question": "How does Shimi make sure they understand AI-generated code?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general"
+        },
+        {
+          "section": "How AI was used in development"
+        }
+      ]
+    },
+    {
+      "id": "general-secrets",
+      "question": "Does Shimi share API keys with AI tools?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general"
+        },
+        {
+          "section": "How AI was used in development"
+        }
+      ]
+    },
+    {
+      "id": "none-1",
+      "question": "What is the capital of France?",
+      "project": null,
+      "expected": []
+    },
+    {
+      "id": "none-2",
+      "question": "Who won the 2022 football World Cup?",
+      "project": null,
+      "expected": []
+    },
+    {
+      "id": "none-3",
+      "question": "Give me a recipe for chocolate cake.",
+      "project": null,
+      "expected": []
+    },
+    {
+      "id": "none-4",
+      "question": "What is Shimi's salary expectation?",
+      "project": null,
+      "expected": []
+    },
+    {
+      "id": "none-5",
+      "question": "What is Shimi's phone number?",
+      "project": null,
+      "expected": []
+    },
+    {
+      "id": "none-6",
+      "question": "Has Shimi worked at Google?",
+      "project": null,
+      "expected": []
+    }
+  ]
+}
