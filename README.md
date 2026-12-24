@@ -19,6 +19,7 @@ Status: under construction. This README is filled in phase by phase; the full ar
 | `npm run normalize` | Cleans the fetched documents, extracts one overview per project from the portfolio page, and writes `.cache/documents.json`. Run after `fetch`. |
 | `npm run chunk` | Splits `.cache/documents.json` into chunks and writes `.cache/chunks.json`, printing chunk counts and token sizes. Downloads the model's tokenizer on first run. Run after `normalize`. |
 | `npm run build` | Runs the whole pipeline (fetch, normalize, chunk, embed) and writes `dist/vectors.json`. `--no-fetch` reuses the fetched sources. |
+| `npm run eval` | Builds an index from the fetched sources and reports retrieval quality. `--model`, `--chunk`, `--overlap` and `--threshold` override the config; `--sweep` compares settings; `--min-recall 0.8` exits with an error below that recall@5. |
 
 ## What goes into the index
 
@@ -34,11 +35,11 @@ Sources are fetched with shallow, sparse git clones of public repositories, so t
 
 1. Documents are split on Markdown headings first, because headings are where topics change. Every `PROJECT_FAQ.md` uses the same headings, so their sections give consistent chunk boundaries across projects. The older heading "How AI was used" is mapped to the standard "How AI was used in development".
 2. A section longer than the limit is packed into chunks block by block (paragraphs, lists, tables, code). A block that is too long on its own is split by lines, then sentences, then words.
-3. Consecutive chunks of one section repeat about 15% of the limit, so an idea on a boundary appears whole in at least one chunk. The overlap shrinks when the next block is large, so it never pushes a chunk past the limit.
+3. Consecutive chunks of one section repeat about 20% of the limit, so an idea on a boundary appears whole in at least one chunk. The overlap shrinks when the next block is large, so it never pushes a chunk past the limit.
 4. Each chunk is embedded with a contextual header, "{Project} - {Section}", so it keeps its context even when the text says "it". For documents such as decision records and eval reports, the document title is part of the section name.
-5. Size is measured in tokens with the embedding model's own tokenizer, on exactly the text that is embedded, including the special tokens the model adds. The limit is `CHUNKING.maxTokens` (320), safely below the model's 512-token input limit, past which text would be silently cut off.
+5. Size is measured in tokens with the embedding model's own tokenizer, on exactly the text that is embedded, including the special tokens the model adds. The limit is `CHUNKING.maxTokens` (400), below the model's 512-token input limit, past which text would be silently cut off.
 
-Chunk size and overlap are set in `config.js` and will be tuned with the eval.
+Chunk size and overlap are set in `config.js` and were chosen with the eval.
 
 ## Embeddings and the index
 
@@ -55,11 +56,63 @@ Two candidate models, both 384-dimensional, with values checked against their fi
 | Query prefix | "Represent this sentence for searching relevant passages: " (recommended, optional in v1.5) | None |
 | Quantized ONNX file | 34.0 MB | 23.0 MB |
 
-The build currently uses bge-small-en-v1.5, because its 512-token limit fits whole FAQ sections. The final choice is made with the eval.
+The build uses bge-small-en-v1.5, chosen with the eval (see below).
 
 `vectors.json` stores all vectors as one base64 string of Float32 values. That keeps full precision at about 5.3 bytes per value, against 8 to 10 bytes for decimal numbers. Rounded decimals or 8-bit quantization would be smaller but lose precision; the eval can show whether that loss matters.
 
-Current size: 472 chunks, 1,464 KB (826 KB gzipped, which is how GitHub Pages serves it).
+With the chosen settings the index has 395 chunks and is about 1.3 MB (GitHub Pages serves it gzipped).
+
+## Evaluation
+
+`eval/questions.json` holds 48 questions: for every project, "Does it connect to any external MCP services?", "Is it deployed? Can people use it?" and "Did AI just build it?"; questions taken from each README; general questions about Shimi's work; and 6 questions that nothing in the corpus answers, to test the "not found" threshold. Each question names its expected chunks by project and section, not chunk id, so the questions survive re-chunking. Two questions are not scored yet because their project has no PROJECT_FAQ.md and no document covers the topic.
+
+- **recall@k**: share of answerable questions with at least one expected chunk in the top k.
+- **MRR**: mean of 1 / rank of the first expected chunk (0 if not in the top 10).
+- **False "not found"**: an answerable question whose best score is below the threshold. **False match**: an unanswerable question whose best score reaches it.
+
+### Settings compared (2026-12-24)
+
+| Model | Chunk size | Overlap | Chunks | Index KB | recall@1 | recall@3 | recall@5 | MRR | Best threshold | Wrong calls at it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| bge-small | 200 | 0.1 | 697 | 1990 | 63% | 80% | 80% | 0.720 | 0.68 | 0 |
+| bge-small | 200 | 0.2 | 734 | 2104 | 57% | 80% | 83% | 0.693 | 0.67 | 0 |
+| bge-small | 320 | 0.1 | 467 | 1441 | 57% | 78% | 78% | 0.681 | 0.68 | 0 |
+| bge-small | 320 | 0.2 | 477 | 1485 | 53% | 80% | 83% | 0.672 | 0.68 | 0 |
+| bge-small | 400 | 0.1 | 384 | 1238 | 50% | 73% | 85% | 0.648 | 0.68 | 0 |
+| bge-small | 400 | 0.2 | 395 | 1281 | 55% | 75% | 85% | 0.677 | 0.69 | 0 |
+| minilm | 128 | 0.1 | 1095 | 2933 | 68% | 80% | 83% | 0.747 | 0.5 | 0 |
+| minilm | 128 | 0.2 | 1179 | 3167 | 65% | 78% | 80% | 0.720 | 0.49 | 0 |
+| minilm | 200 | 0.1 | 697 | 1990 | 65% | 75% | 83% | 0.721 | 0.45 | 0 |
+| minilm | 200 | 0.2 | 734 | 2104 | 65% | 78% | 80% | 0.716 | 0.47 | 0 |
+| minilm | 240 | 0.1 | 598 | 1755 | 57% | 70% | 80% | 0.657 | 0.45 | 1 |
+| minilm | 240 | 0.2 | 617 | 1823 | 53% | 78% | 83% | 0.657 | 0.46 | 1 |
+
+"Best threshold" is the one with the fewest wrong found or not-found calls for that setting.
+
+### What was chosen, and why
+
+- **Model: bge-small-en-v1.5.** It and MiniLM reach the same recall@5 (80 to 85%). MiniLM's best MRR (0.747 at 128 tokens) needs 1,095 chunks, more than the 1,000 planned, a 2.9 MB index, and passages of about one paragraph, too short to read well as an answer. bge-small also separates answerable from unanswerable questions more clearly: the gap between them is 0.038 against 0.026 for MiniLM at its best and 0.003 at 200 tokens.
+- **Chunk size 400, overlap 20%.** The highest recall@5 (85%), the fewest chunks (395) and the smallest index. At 400 tokens a whole 250-word FAQ section fits in one chunk, which is what the FAQ standard is designed for.
+- **Threshold 0.68.** Midway between the lowest best score of an answerable question (0.696) and the highest of an unanswerable one (0.658, "Has Shimi worked at Google?"). The margin is small and rests on 6 unanswerable questions, so it should be rechecked as questions are added.
+- **k: retrieve 5, show 3.** recall@5 is 85% against 75% at 3; the extra two are kept for project focus and duplicate removal.
+
+The differences between settings are small: with 40 answerable questions, one question is 2.5 points.
+
+### Baseline
+
+bge-small-en-v1.5, chunk 400, overlap 20%, threshold 0.68: recall@1 55%, recall@3 75%, recall@5 85%, MRR 0.677; 0 false "not found", 0 false matches.
+
+| Project | recall@5 | MRR | Questions |
+| --- | --- | --- | --- |
+| Is It Real? | 71% | 0.63 | 7 |
+| Music Manager | 86% | 0.78 | 7 |
+| Job Agents | 100% | 0.64 | 7 |
+| LinkedIn post pipeline | 80% | 0.50 | 5 |
+| readme-autoupdate | 83% | 0.71 | 6 |
+| Portfolio RAG chatbot | 75% | 0.63 | 4 |
+| General | 100% | 0.88 | 4 |
+
+Two of the six misses ("Did AI just build" for LinkedIn post pipeline and this chatbot) happen because those projects have no PROJECT_FAQ.md yet, so no chunk of theirs covers it; adding the FAQs should fix them.
 
 ## Layout
 

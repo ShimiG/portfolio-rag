@@ -49,23 +49,25 @@ export const MODELS = {
 };
 
 /**
- * The model used by the build and the browser. Provisional until the eval in
- * Phase 5 compares the candidates.
+ * The model used by the build and the browser, chosen with the eval on
+ * 2026-12-24 (see the README for the numbers).
  */
 export const MODEL = MODELS['bge-small'];
 
 export const CHUNKING = {
   // Upper bound in model tokens, kept safely below MODEL.maxInputTokens.
-  maxTokens: 320,
+  // 400 fits a whole 250-word FAQ section in one chunk.
+  maxTokens: 400,
   // Share of maxTokens repeated between consecutive chunks of one section.
-  overlap: 0.15,
+  overlap: 0.2,
 };
 
 export const RETRIEVAL = {
   topK: 5,
   displayK: 3,
-  // Provisional. Calibrated with the eval in Phase 5.
-  threshold: 0.5,
+  // Calibrated with the eval: midway between the lowest best score of an
+  // answerable question (0.696) and the highest of an unanswerable one (0.658).
+  threshold: 0.68,
   maxQuestionLength: 300,
 };
 

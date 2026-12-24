@@ -14,7 +14,8 @@
     "fetch": "node scripts/fetch-sources.js",
     "normalize": "node scripts/normalize.js",
     "chunk": "node scripts/chunk.js",
-    "build": "node scripts/build-index.js"
+    "build": "node scripts/build-index.js",
+    "eval": "node eval/run-eval.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
