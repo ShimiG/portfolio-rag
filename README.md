@@ -17,6 +17,12 @@ Status: under construction. This README is filled in phase by phase; the full ar
 | `npm run lint` | Runs ESLint. |
 | `npm run fetch` | Downloads the documents listed in `config.js` from each source repository into `.cache/sources/`. |
 
+## What goes into the index
+
+Only documentation is indexed, never source code. Each project's include list in `config.js` names the files (README, PROJECT_FAQ.md, evaluation results, decision records, changelogs, release notes). A global exclusion list keeps out environment files, secret-like file names, internal planning material (planning chats, progress logs, `PLAN.md`, `CLAUDE.md`), agent definitions and security reports. Every fetched document is also scanned for known credential formats, and the build stops if one is found. Everything indexed is published in the static index, so anything that should not be public must stay off the include lists.
+
+Sources are fetched with shallow, sparse git clones of public repositories, so the build needs no access token.
+
 ## Layout
 
 | Path | What it is |
