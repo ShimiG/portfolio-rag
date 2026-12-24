@@ -100,19 +100,34 @@ The differences between settings are small: with 40 answerable questions, one qu
 
 ### Baseline
 
-bge-small-en-v1.5, chunk 400, overlap 20%, threshold 0.68: recall@1 55%, recall@3 75%, recall@5 85%, MRR 0.677; 0 false "not found", 0 false matches.
+Measured through the same retriever the browser uses (project focus and duplicate collapsing included), with bge-small-en-v1.5, chunk 400, overlap 20%, threshold 0.68: recall@1 55%, recall@3 75%, recall@5 88%, MRR 0.682; 0 false "not found", 0 false matches.
 
 | Project | recall@5 | MRR | Questions |
 | --- | --- | --- | --- |
-| Is It Real? | 71% | 0.63 | 7 |
+| Is It Real? | 86% | 0.64 | 7 |
 | Music Manager | 86% | 0.78 | 7 |
 | Job Agents | 100% | 0.64 | 7 |
 | LinkedIn post pipeline | 80% | 0.50 | 5 |
 | readme-autoupdate | 83% | 0.71 | 6 |
-| Portfolio RAG chatbot | 75% | 0.63 | 4 |
+| Portfolio RAG chatbot | 75% | 0.66 | 4 |
 | General | 100% | 0.88 | 4 |
 
-Two of the six misses ("Did AI just build" for LinkedIn post pipeline and this chatbot) happen because those projects have no PROJECT_FAQ.md yet, so no chunk of theirs covers it; adding the FAQs should fix them.
+Two of the five misses ("Did AI just build" for LinkedIn post pipeline and this chatbot) happen because those projects have no PROJECT_FAQ.md yet, so no chunk of theirs covers it; adding the FAQs should fix them.
+
+## Retrieval in the browser
+
+`src/retriever.js` exposes one function, `retrieve(question)`, which the UI calls:
+
+1. Rejects an empty question, or one longer than `RETRIEVAL.maxQuestionLength`, without embedding it.
+2. Refuses to start if `vectors.json` was built with a different model, version, dimension, pooling or query prefix than the configured model. Mismatched vectors give meaningless scores and no error, so this fails loudly instead.
+3. Embeds the question and scores it against every chunk (brute force; see `src/similarity.js`).
+4. **Project focus**: if the question names a project, by name or alias ("Music Manager", "youtube-music"), only that project's chunks and the general chunks are kept. Questions that name no project, such as "does it use MCP?", search everything, and every result shows its project name.
+5. Collapses near-duplicates: neighbouring chunks of one section share their overlap, so only the better one is kept.
+6. Returns the top 5. If the best score is below the threshold, the status is `not-found` and the UI shows an honest "not found" message instead of the passages.
+
+Project focus was compared with the eval: filtering, boosting named-project chunks by 0.05, and no focus all reach recall@5 88% (MRR 0.682, 0.681 and 0.679). Filtering was kept because it guarantees that a question about one project never shows another project's facts, and the eval shows it costs nothing. Collapsing duplicates raised recall@5 from 85% to 88%, because it frees result slots.
+
+Future work, out of scope for v1: reranking with a cross-encoder (retrieve wide, rerank, keep the best few) and hybrid keyword and vector search, for exact terms such as library names.
 
 ## Layout
 

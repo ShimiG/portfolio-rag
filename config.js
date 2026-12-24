@@ -69,6 +69,11 @@ export const RETRIEVAL = {
   // answerable question (0.696) and the highest of an unanswerable one (0.658).
   threshold: 0.68,
   maxQuestionLength: 300,
+  // When a question names a project: 'filter' keeps only that project's
+  // chunks (and general ones), 'boost' ranks them higher by focusBoost,
+  // 'none' ignores the name. Chosen with the eval.
+  projectFocus: 'filter',
+  focusBoost: 0.05,
 };
 
 /**

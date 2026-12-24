@@ -18,15 +18,15 @@
  *   node eval/run-eval.js                      current config.js settings
  *   node eval/run-eval.js --model minilm --chunk 200 --overlap 0.1
  *   node eval/run-eval.js --sweep              compare models, sizes, overlaps
+ *   node eval/run-eval.js --focus none         project focus: filter, boost or none
  *   node eval/run-eval.js --min-recall 0.8     exit 1 if recall@5 drops below
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { MODEL, MODELS, CHUNKING, RETRIEVAL } from '../config.js';
-import { decodeVectors } from '../src/index-format.js';
-import { scoreAll, topK } from '../src/similarity.js';
+import { MODEL, MODELS, CHUNKING, RETRIEVAL, PROJECTS } from '../config.js';
+import { createRetriever } from '../src/retriever.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MRR_DEPTH = 10;
@@ -47,12 +47,14 @@ export function matches(chunk, target) {
 }
 
 /**
- * Scores one ranked result list against a question.
+ * Scores one retriever result list against a question.
+ * @param {object} question
+ * @param {{ chunk: object, score: number }[]} results best first
  * @returns {{ rank: number | null, best: number }} rank of the first expected chunk (1-based), best score
  */
-export function judge(question, ranked, chunks, scores) {
-  const best = ranked.length > 0 ? scores[ranked[0]] : -1;
-  const pos = ranked.findIndex((i) => question.expected.some((t) => matches(chunks[i], t)));
+export function judge(question, results) {
+  const best = results.length > 0 ? results[0].score : -1;
+  const pos = results.findIndex((r) => question.expected.some((t) => matches(r.chunk, t)));
   return { rank: pos === -1 ? null : pos + 1, best };
 }
 
@@ -114,16 +116,18 @@ async function indexFor(modelKey, chunking) {
   return { model, index };
 }
 
-/** Runs every scored question against one index. */
-export async function evaluate(modelKey, chunking, questions) {
+/**
+ * Runs every scored question through the same retriever the browser uses,
+ * so project focus and duplicate collapsing are part of what is measured.
+ */
+export async function evaluate(modelKey, chunking, questions, settings = RETRIEVAL) {
   const { model, index } = await indexFor(modelKey, chunking);
-  const vectors = decodeVectors(index.vectors, index.count, index.dimension);
   const embedder = await embedderFor(model);
+  const retriever = createRetriever({ index, embedder, projects: PROJECTS, settings });
   const results = [];
   for (const question of questions.filter((q) => !q.pending)) {
-    const scores = scoreAll(await embedder.embedQuery(question.question), vectors, index.dimension);
-    const ranked = topK(scores, MRR_DEPTH);
-    results.push({ question, ...judge(question, ranked, index.chunks, scores), top: index.chunks[ranked[0]] });
+    const { results: ranked } = await retriever.retrieve(question.question, { k: MRR_DEPTH });
+    results.push({ question, ...judge(question, ranked), top: ranked[0]?.chunk });
   }
   return { results, chunks: index.count, bytes: JSON.stringify(index).length };
 }
@@ -163,6 +167,7 @@ async function main() {
       threshold: { type: 'string' },
       sweep: { type: 'boolean' },
       'min-recall': { type: 'string' },
+      focus: { type: 'string' },
     },
   });
   const questions = await loadQuestions();
@@ -199,8 +204,9 @@ async function main() {
     overlap: values.overlap ? Number(values.overlap) : CHUNKING.overlap,
   };
   const threshold = values.threshold ? Number(values.threshold) : RETRIEVAL.threshold;
-  const run = await evaluate(key, chunking, questions);
-  const s = printReport(`${key}, chunk ${chunking.maxTokens}, overlap ${chunking.overlap}`, run, threshold, questions);
+  const settings = { ...RETRIEVAL, threshold, projectFocus: values.focus ?? RETRIEVAL.projectFocus };
+  const run = await evaluate(key, chunking, questions, settings);
+  const s = printReport(`${key}, chunk ${chunking.maxTokens}, overlap ${chunking.overlap}, focus ${settings.projectFocus}`, run, threshold, questions);
   if (values['min-recall'] && s.recall[5] < Number(values['min-recall'])) {
     console.error(`recall@5 ${pct(s.recall[5])} is below the agreed minimum ${pct(Number(values['min-recall']))}`);
     process.exit(1);

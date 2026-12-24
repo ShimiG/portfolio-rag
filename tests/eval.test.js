@@ -16,10 +16,10 @@ test('targets match by project, section (and its subsections), type and path', (
 });
 
 test('judge finds the rank of the first expected chunk', () => {
-  const chunks = [{ ...chunk, projectId: 'x' }, chunk];
-  const scores = new Float32Array([0.9, 0.8]);
-  assert.deepEqual(judge({ expected: [{ projectId: 'music-manager' }] }, [0, 1], chunks, scores), { rank: 2, best: Math.fround(0.9) });
-  assert.equal(judge({ expected: [{ projectId: 'none' }] }, [0, 1], chunks, scores).rank, null);
+  const results = [{ chunk: { ...chunk, projectId: 'x' }, score: 0.9 }, { chunk, score: 0.8 }];
+  assert.deepEqual(judge({ expected: [{ projectId: 'music-manager' }] }, results), { rank: 2, best: 0.9 });
+  assert.equal(judge({ expected: [{ projectId: 'none' }] }, results).rank, null);
+  assert.equal(judge({ expected: [] }, []).best, -1);
 });
 
 test('summary computes recall@k, MRR and threshold errors', () => {
