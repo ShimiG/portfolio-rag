@@ -156,7 +156,7 @@ Per project, latest snapshot:
 | Portfolio RAG chatbot | 100% | 0.74 | 5 |
 | General | 100% | 0.81 | 19 |
 
-Six questions still miss: whether Is It Real? is deployed, whether it works offline, whether it can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, and whether readme-autoupdate can change code. In each case the right project comes back, but the best passage ranks below fifth.
+Six questions still miss: whether Is It Real? is deployed, whether it sends images to a cloud service, whether it can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, and whether readme-autoupdate can change code. In each case the right project comes back, but the best passage ranks below fifth.
 
 ## Retrieval in the browser
 
