@@ -1,6 +1,6 @@
 /**
- * <portfolio-rag-chat>: a self-contained search box over Shimi's project
- * documentation, as a web component with no framework.
+ * <portfolio-rag-chat>: a self-contained search box over Shimi's
+ * profile and project documentation, as a web component with no framework.
  *
  * - Nothing is downloaded until the visitor opens the panel. Then the
  *   embedding runtime, the model and the index load from this site only;
@@ -153,19 +153,19 @@ class PortfolioRagChat extends HTMLElement {
 
     this.launcher = el('button', {
       className: 'launcher',
-      text: 'Ask about my projects',
+      text: 'Ask about me and my projects',
       attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'rag-panel' },
     });
 
     this.panel = el('section', { className: 'panel', attrs: { id: 'rag-panel', role: 'dialog', 'aria-labelledby': 'rag-title', hidden: '' } });
     const header = el('header');
     header.append(
-      el('h2', { text: "Ask about Shimi's projects", attrs: { id: 'rag-title' } }),
+      el('h2', { text: "Ask about Shimi and the projects", attrs: { id: 'rag-title' } }),
       el('button', { className: 'close', text: '×', attrs: { type: 'button', 'aria-label': 'Close' } }),
     );
     const note = el('p', {
       className: 'note',
-      text: "Results are passages from Shimi's project documentation, not generated answers. Your question stays in your browser.",
+      text: "Results are passages from Shimi's profile and project documentation, not generated answers. Your question stays in your browser.",
     });
 
     this.form = el('form', { attrs: { role: 'search' } });
@@ -250,7 +250,7 @@ class PortfolioRagChat extends HTMLElement {
   }
 
   showResults(results) {
-    this.setStatus(`${results.length} passage${results.length === 1 ? '' : 's'} from the documentation:`);
+    this.setStatus(`${results.length} passage${results.length === 1 ? '' : 's'} from Shimi's profile and documentation:`);
     const list = el('ol', { className: 'results' });
     for (const { chunk } of results) {
       const item = el('li', { className: 'result' });
@@ -283,7 +283,7 @@ class PortfolioRagChat extends HTMLElement {
   }
 
   showNotFound() {
-    this.setStatus("I could not find this in Shimi's project documentation. The projects are:");
+    this.setStatus("I could not find this in Shimi's profile or project documentation. The projects are:");
     const list = el('ul', { className: 'projects' });
     for (const p of PROJECTS) {
       const li = el('li');

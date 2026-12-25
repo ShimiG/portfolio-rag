@@ -66,8 +66,8 @@ export const RETRIEVAL = {
   topK: 5,
   displayK: 3,
   // Calibrated with the eval: midway between the lowest best score of an
-  // answerable question (0.679) and the highest of an unanswerable one (0.644).
-  threshold: 0.66,
+  // answerable question (0.674) and the highest of an unanswerable one (0.657).
+  threshold: 0.67,
   maxQuestionLength: 300,
   // When a question names a project: 'filter' keeps only that project's
   // chunks (and general ones), 'boost' ranks them higher by focusBoost,
@@ -165,7 +165,7 @@ export const PROJECTS = [
  * Pseudo-project for documents about Shimi's work in general rather than one
  * project, such as corpus/overview/ai-workflow.md.
  */
-export const GENERAL = { id: 'general', name: "Shimi's way of working" };
+export const GENERAL = { id: 'general', name: 'About Shimi' };
 
 /**
  * Hand-written documents in corpus/overview/ that Shimi has approved for
@@ -174,6 +174,8 @@ export const GENERAL = { id: 'general', name: "Shimi's way of working" };
 export const APPROVED_OVERVIEWS = [
   // Approved by Shimi on 2026-12-24.
   'ai-workflow.md',
+  // From Shimi's CV and project docs. Approved by Shimi on 2026-12-25.
+  'about-me.md',
 ];
 
 /** The portfolio page supplies one short overview chunk per project. */
