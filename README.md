@@ -2,7 +2,37 @@
 
 A retrieval-only chatbot for Shimi's portfolio site. A visitor asks a question about one of the projects, and the page shows the most relevant passages from the project documentation, each with the project name, the section and a link to the source. It does not generate answers.
 
-Status: under construction. This README is filled in phase by phase; the full architecture, decisions, eval results and the v2 plan are added as each part is built.
+Status: live at https://shimig.github.io/portfolio-rag/ and on the [portfolio page](https://shimig.github.io/portfolio-html/docs/). Version 1 is retrieval-only; version 2, which would add generated answers, is [designed but not built](#version-2-plan-generated-answers).
+
+## Architecture
+
+```
+BUILD TIME (GitHub Actions)
+
+  project repositories      portfolio page       corpus/overview/
+  README, FAQ, docs         one card per project approved texts
+          |                       |                     |
+          +-----------+-----------+---------------------+
+                      v
+  fetch -> normalize -> chunk -> embed -> vectors.json -> eval -> GitHub Pages
+           + secret     400      bge-small                          |
+             scan       tokens                                      |
+                                                                    |
+QUERY TIME (visitor's browser)                                      v
+                                              widget, model, runtime, vectors.json
+                                                                    |
+  question -> embed -> cosine similarity -> project focus -> top 5 -+-> show 3
+              same     with every chunk     and duplicates   above the   passages
+              model                         collapsed        threshold   and links
+```
+
+| Decision | Why | Rejected alternative |
+| --- | --- | --- |
+| Show passages, generate nothing | It cannot make up facts, and needs no API key or server. | Generated answers. Left for version 2, because they need a server to hold the key. |
+| Static files only | GitHub Pages is free, has nothing to keep running, and the question never has to leave the browser. | A hosted search API. It would cost money and see every question. |
+| Compare the question with every chunk | At a few hundred chunks this takes milliseconds and is exact. | A vector database or approximate index (sqlite-vec, HNSW). Worth revisiting past roughly 10,000 chunks. |
+| One embedding model on both sides | Vectors from different models cannot be compared. | A stronger hosted model for the documents. The browser could not embed questions with it. |
+| Settings chosen with an eval | Model, chunk size, overlap and threshold are measured, not guessed. See [Evaluation](#evaluation). | Common defaults. |
 
 ## Requirements
 
@@ -21,6 +51,7 @@ Status: under construction. This README is filled in phase by phase; the full ar
 | `npm run build` | Runs the whole pipeline (fetch, normalize, chunk, embed), writes `dist/vectors.json`, then assembles the static site in `dist/`. |
 | `npm run build:site` | Assembles the static site only, from an existing `dist/vectors.json`. |
 | `npm run serve` | Serves `dist/` on http://localhost:8080 for manual testing. |
+| `npm run check:faq` | Checks every project's `PROJECT_FAQ.md` against the standard. Run after `fetch`. |
 | `npm run eval` | Builds an index from the fetched sources and reports retrieval quality. `--model`, `--chunk`, `--overlap` and `--threshold` override the config; `--sweep` compares settings; `--min-recall 0.8` exits with an error below that recall@5. |
 
 ## What goes into the index
@@ -62,11 +93,11 @@ The build uses bge-small-en-v1.5, chosen with the eval (see below).
 
 `vectors.json` stores all vectors as one base64 string of Float32 values. That keeps full precision at about 5.3 bytes per value, against 8 to 10 bytes for decimal numbers. Rounded decimals or 8-bit quantization would be smaller but lose precision; the eval can show whether that loss matters.
 
-With the chosen settings the index has 395 chunks and is about 1.3 MB (GitHub Pages serves it gzipped).
+With the chosen settings the index has a little over 400 chunks and is about 1.3 MB.
 
 ## Evaluation
 
-`eval/questions.json` holds 48 questions: for every project, "Does it connect to any external MCP services?", "Is it deployed? Can people use it?" and "Did AI just build it?"; questions taken from each README; general questions about Shimi's work; and 6 questions that nothing in the corpus answers, to test the "not found" threshold. Each question names its expected chunks by project and section, not chunk id, so the questions survive re-chunking. Two questions are not scored yet because their project has no PROJECT_FAQ.md and no document covers the topic.
+`eval/questions.json` holds 48 questions: for every project, "Does it connect to any external MCP services?", "Is it deployed? Can people use it?" and "Did AI just build it?"; questions taken from each README; general questions about Shimi's work; and 6 questions that nothing in the corpus answers, to test the "not found" threshold. Each question names its expected chunks by project and section, not chunk id, so the questions survive re-chunking. A question whose answer is not documented yet can be marked `pending`, which leaves it out of the score.
 
 - **recall@k**: share of answerable questions with at least one expected chunk in the top k.
 - **MRR**: mean of 1 / rank of the first expected chunk (0 if not in the top 10).
@@ -95,33 +126,36 @@ With the chosen settings the index has 395 chunks and is about 1.3 MB (GitHub Pa
 
 - **Model: bge-small-en-v1.5.** It and MiniLM reach the same recall@5 (80 to 85%). MiniLM's best MRR (0.747 at 128 tokens) needs 1,095 chunks, more than the 1,000 planned, a 2.9 MB index, and passages of about one paragraph, too short to read well as an answer. bge-small also separates answerable from unanswerable questions more clearly: the gap between them is 0.038 against 0.026 for MiniLM at its best and 0.003 at 200 tokens.
 - **Chunk size 400, overlap 20%.** The highest recall@5 (85%), the fewest chunks (395) and the smallest index. At 400 tokens a whole 250-word FAQ section fits in one chunk, which is what the FAQ standard is designed for.
-- **Threshold 0.68.** Midway between the lowest best score of an answerable question (0.696) and the highest of an unanswerable one (0.658, "Has Shimi worked at Google?"). The margin is small and rests on 6 unanswerable questions, so it should be rechecked as questions are added.
+- **Threshold 0.66.** Midway between the lowest best score of an answerable question (0.679, "What programming languages does Shimi work with?") and the highest of an unanswerable one (0.644). It was 0.68 on the first corpus; new documents moved the scores, so it was recalibrated by the same rule on 2026-12-25. The margin is small and rests on 6 unanswerable questions, so recheck it when documents or questions are added.
 - **k: retrieve 5, show 3.** recall@5 is 85% against 75% at 3; the extra two are kept for project focus and duplicate removal.
 
 The differences between settings are small: with 40 answerable questions, one question is 2.5 points.
 
 ### Baseline
 
-Measured through the same retriever the browser uses (project focus and duplicate collapsing included), with bge-small-en-v1.5, chunk 400, overlap 20%, threshold 0.68. The sources change over time, so each CI run prints a fresh report in its run summary.
+Measured through the same retriever the browser uses (project focus and duplicate collapsing included), with bge-small-en-v1.5, chunk 400, overlap 20%. The sources change over time, so each CI run prints a fresh report in its run summary.
 
 | Snapshot | Chunks | recall@1 | recall@3 | recall@5 | MRR | Wrong "not found" / false matches |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-24 | 395 | 55% | 75% | 88% | 0.682 | 0 / 0 |
-| 2026-12-25 | 422 | 54% | 80% | 85% | 0.676 | 0 / 0 |
+| 2026-12-25, with the LinkedIn FAQ | 422 | 54% | 80% | 85% | 0.676 | 0 / 0 |
+| 2026-12-25, with this project's FAQ and README | 436 | 57% | 79% | 88% | 0.698 | 0 / 0 |
 
-Per project on 2026-12-25:
+The first two rows used threshold 0.68, the last one 0.66. The number of scored questions grew from 40 to 42 as FAQs made pending questions answerable, and the expected passages of five questions were extended to include the new FAQ sections, so the rows are not a strict like-for-like comparison.
+
+Per project, latest snapshot:
 
 | Project | recall@5 | MRR | Questions |
 | --- | --- | --- | --- |
 | Is It Real? | 71% | 0.64 | 7 |
-| Music Manager | 86% | 0.78 | 7 |
+| Music Manager | 86% | 0.77 | 7 |
 | Job Agents | 86% | 0.66 | 7 |
 | LinkedIn post pipeline | 100% | 0.59 | 6 |
-| readme-autoupdate | 83% | 0.75 | 6 |
-| Portfolio RAG chatbot | 75% | 0.40 | 4 |
+| readme-autoupdate | 83% | 0.72 | 6 |
+| Portfolio RAG chatbot | 100% | 0.69 | 5 |
 | General | 100% | 0.88 | 4 |
 
-Between the two snapshots the LinkedIn post pipeline gained a PROJECT_FAQ.md, which fixed its misses and made its MCP question answerable. The extra 27 chunks also pushed two passages that used to rank in the top five ("Can Is It Real? tell me that a photo is real?" and "Can Job Agents run on local models?") just out of it. The question about how AI was used for this chatbot will be answered once its own PROJECT_FAQ.md is added.
+Five questions still miss: whether Is It Real? is deployed, whether it can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, and whether readme-autoupdate can change code. In each case the right project comes back, but the best passage ranks below fifth.
 
 ## Retrieval in the browser
 
@@ -149,7 +183,7 @@ To add it to a page on shimig.github.io:
 <portfolio-rag-chat></portfolio-rag-chat>
 ```
 
-- **Lazy loading.** Visitors who never open the panel download only the small widget modules. On first open, the runtime, the model (about 32 MB, cached by the browser) and the index load, with a progress message.
+- **Lazy loading.** Visitors who never open the panel download only the small widget modules. On first open, the model (about 33 MB), the ONNX runtime (about 26 MB) and the index load, with a progress message, and the browser caches them.
 - **Self-hosted, no third parties.** transformers.js, the ONNX runtime files and the model files are served from this site, and remote model loading is switched off. In a browser test the page contacted no host other than its own.
 - **Privacy.** Questions never leave the browser. There is no server, no analytics and no tracking.
 - **Honest results.** Each result shows the project, the section, the passage as plain text (never parsed as HTML) and a "Read more" link to the source on GitHub. A visible note says the results are passages from the documentation, not generated answers. Below the threshold the panel says it could not find the answer and links to every project.
@@ -157,6 +191,41 @@ To add it to a page on shimig.github.io:
 - **Limits.** Questions are capped at 300 characters.
 
 Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX runtime (25.6 MB). Every file is checked against GitHub Pages' 100 MB file limit at build time.
+
+## Privacy
+
+- Questions are embedded and searched on the visitor's device. They are never sent, logged or stored.
+- There are no analytics, cookies or tracking, and the widget loads nothing from third parties.
+- Everything in `vectors.json` is public. Only listed documentation from public repositories is indexed, and the build stops if a document contains a known credential format.
+
+## Version 2 plan: generated answers
+
+Not built. Version 1 is shaped so that this is an addition, not a rewrite: the UI calls only `retrieve(question)`, and version 2 adds an `answer(question, chunks)` step after it.
+
+The browser would send the question and the retrieved chunk ids to one small serverless function, which looks up the text itself, calls a language model and returns an answer with citations. Sending ids instead of text stops a visitor from using the function to run their own prompts on other text.
+
+| Requirement | Reason |
+| --- | --- |
+| API key only in the function's secret store | Anything in the browser is public. |
+| Answers grounded strictly in the retrieved chunks, with citations | The reader can check every claim against its source. |
+| No model call when retrieval finds nothing; reply "This is not covered in Shimi's materials" | Avoids invented answers, and costs nothing. |
+| CORS limited to `https://shimig.github.io` | Keeps other sites from using it in a browser. CORS does not stop scripts, so the limits below are still needed. |
+| Rate limit per visitor, and a hard monthly spending cap | A public endpoint will be abused sooner or later; the cap bounds the damage. |
+| Maximum question length and maximum response tokens | Bounds the cost of each call. |
+| Privacy note updated in the panel | Questions would leave the browser, which today's note says they do not. |
+
+If the function is down or over its limit, the panel falls back to showing passages, as it does now.
+
+## PROJECT_FAQ.md files
+
+Each project should have a `PROJECT_FAQ.md` with the same five sections, so the same question lands on the same section in every project. `npm run check:faq` checks the fetched FAQ of every project, and this repository's own, against the standard in `scripts/lib/faq-standard.js`:
+
+- exactly the five headings, in order;
+- 60 to 250 words per section, so one section is about one chunk;
+- each section opens with the project name, because a passage is shown on its own;
+- the section on AI use is the approved text, word for word.
+
+It also warns about project-specific sentences that are not written yet. Those placeholders are removed before indexing, so visitors never see them. To check one file while writing it: `node scripts/check-faq.js path/to/PROJECT_FAQ.md --project job-agents`. Open items are tracked in `docs/faq-open-items.md`.
 
 ## Build and deploy
 

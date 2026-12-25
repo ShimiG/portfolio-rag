@@ -15,6 +15,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'node-html-parser';
 import { OWNER, PROJECTS, PORTFOLIO, FAQ_FILE, GENERAL, APPROVED_OVERVIEWS } from '../config.js';
+import { PLACEHOLDER } from './lib/faq-standard.js';
+
+const PLACEHOLDER_PATTERN = new RegExp(` ?${PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'g');
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -30,6 +33,8 @@ export function cleanMarkdown(markdown) {
     markdown
       .replace(/\r\n?/g, '\n')
       .replace(/<!--[\s\S]*?-->/g, '')
+      // An unwritten FAQ sentence is a note for Shimi, not something to show visitors.
+      .replace(PLACEHOLDER_PATTERN, '')
       // Linked badges first ([![alt](img)](link)), then plain images.
       .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '')
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
