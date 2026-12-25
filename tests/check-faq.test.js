@@ -39,6 +39,13 @@ test('the AI section must be the approved text word for word', () => {
   assert.deepEqual(checkFaq(faq({ ai: wrapped }), project).errors, []);
 });
 
+test('a placeholder hidden in an HTML comment is still reported, and does not change the text', () => {
+  const ai = standardAiText('Demo App').replace('Development started', `<!-- ${PLACEHOLDER} --> Development started`);
+  const { errors, warnings } = checkFaq(faq({ ai }), project);
+  assert.deepEqual(errors, []);
+  assert.match(warnings.join(), /still a placeholder/);
+});
+
 test('Music Manager uses its own text and needs no placeholder', () => {
   const { errors, warnings } = checkFaq(faq({ ai: MUSIC_MANAGER_AI_TEXT, body: `Music Manager ${filler(80)}` }), {
     id: 'music-manager',

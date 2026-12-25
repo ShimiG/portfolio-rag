@@ -21,7 +21,8 @@ export const MAX_WORDS = 250;
 
 /**
  * Marks where Shimi will add one sentence about a decision made during
- * research or planning. The indexer removes it, so it never reaches visitors.
+ * research or planning. FAQs keep it in an HTML comment, so it does not show on
+ * GitHub, and the indexer removes it, so it never reaches the chatbot's visitors.
  */
 export const PLACEHOLDER = '[PROJECT-SPECIFIC SENTENCE: to be written by Shimi]';
 

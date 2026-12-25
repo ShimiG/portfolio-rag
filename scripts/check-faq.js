@@ -20,6 +20,8 @@ const REPO_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 const words = (text) => text.split(/\s+/).filter(Boolean);
 const flatten = (text) => words(text).join(' ');
+/** The text a reader sees: no HTML comments, no placeholder. */
+const visible = (body) => flatten(body.replace(/<!--[\s\S]*?-->/g, ' ').replace(PLACEHOLDER, ' '));
 
 /** Splits a FAQ into its level-2 sections, ignoring fenced code. */
 export function sections(markdown) {
@@ -49,7 +51,7 @@ export function checkFaq(markdown, project) {
   }
   for (const { heading, body } of found) {
     if (!FAQ_HEADINGS.includes(heading)) continue;
-    const text = flatten(body.replace(PLACEHOLDER, ''));
+    const text = visible(body);
     const count = words(text).length;
     if (count < MIN_WORDS || count > MAX_WORDS) {
       errors.push(`"${heading}" has ${count} words; the standard is ${MIN_WORDS} to ${MAX_WORDS}`);
@@ -64,7 +66,7 @@ export function checkFaq(markdown, project) {
   // Also checks the text under the older heading, so one run lists every fix.
   const ai = found.find((s) => s.heading.startsWith('How AI was used'));
   if (ai) {
-    if (flatten(ai.body.replace(PLACEHOLDER, '')) !== flatten(approvedAiText(project))) {
+    if (visible(ai.body) !== flatten(approvedAiText(project))) {
       errors.push('"How AI was used in development" must be the approved text, word for word (see scripts/lib/faq-standard.js)');
     }
     if (project.id !== 'music-manager' && ai.body.includes(PLACEHOLDER)) {
