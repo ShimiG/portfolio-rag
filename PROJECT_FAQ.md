@@ -2,7 +2,7 @@
 
 ## Overview
 
-Portfolio RAG chatbot (GitHub repository ShimiG/portfolio-rag) is a retrieval-only search over the documentation of Shimi's projects, shown as an "Ask about my projects" panel on the portfolio site. A visitor types a question, and the page shows the three most relevant passages from the project READMEs, FAQs, decision records and release notes, each with the project name, the section and a link to the source on GitHub. It does not generate answers, so it cannot make up facts, and it needs no API key. Everything runs either in GitHub Actions at build time or in the visitor's browser at query time; there is no server. The stack is JavaScript on Node.js 22, transformers.js with the bge-small-en-v1.5 embedding model, node:test and ESLint, with GitHub Actions and GitHub Pages for building and hosting.
+Portfolio RAG chatbot (GitHub repository ShimiG/portfolio-rag) is a retrieval-only search over Shimi's profile and the documentation of the projects, shown as an "Ask about me and my projects" panel on the portfolio site. A visitor types a question, and the page shows the three most relevant passages from the project READMEs, FAQs, decision records and release notes, each with the project name, the section and a link to the source on GitHub. It does not generate answers, so it cannot make up facts, and it needs no API key. Everything runs either in GitHub Actions at build time or in the visitor's browser at query time; there is no server. The stack is JavaScript on Node.js 22, transformers.js with the bge-small-en-v1.5 embedding model, node:test and ESLint, with GitHub Actions and GitHub Pages for building and hosting.
 
 ## Status
 

@@ -612,6 +612,211 @@
       ]
     },
     {
+      "id": "about-who",
+      "question": "Who is Shimi?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Who I am"
+        }
+      ]
+    },
+    {
+      "id": "about-work",
+      "question": "Where does Shimi work?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Who I am"
+        },
+        {
+          "projectId": "general",
+          "section": "Work experience: where I have worked, companies and clients"
+        },
+        {
+          "projectId": "general",
+          "section": "My current job: AI agents at CommBox"
+        }
+      ]
+    },
+    {
+      "id": "about-background",
+      "question": "Tell me about your background",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Who I am"
+        },
+        {
+          "projectId": "general",
+          "section": "Work experience: where I have worked, companies and clients"
+        },
+        {
+          "projectId": "general",
+          "section": "Education and spoken languages"
+        }
+      ]
+    },
+    {
+      "id": "about-companies",
+      "question": "Where have you worked before?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Work experience: where I have worked, companies and clients"
+        },
+        {
+          "projectId": "general",
+          "section": "My current job: AI agents at CommBox"
+        }
+      ]
+    },
+    {
+      "id": "about-clients",
+      "question": "What clients has Shimi worked with?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Work experience: where I have worked, companies and clients"
+        },
+        {
+          "projectId": "general",
+          "section": "WhatsApp automation for Clalit Health Services"
+        }
+      ]
+    },
+    {
+      "id": "about-study",
+      "question": "What did Shimi study?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Education and spoken languages"
+        }
+      ]
+    },
+    {
+      "id": "about-spoken-languages",
+      "question": "What languages does Shimi speak?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Education and spoken languages"
+        }
+      ]
+    },
+    {
+      "id": "about-react",
+      "question": "Does Shimi have experience with React?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Programming languages and technologies I use"
+        }
+      ]
+    },
+    {
+      "id": "about-n8n",
+      "question": "Does Shimi have experience with n8n?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "My experience with automation and integrations"
+        },
+        {
+          "projectId": "general",
+          "section": "Programming languages and technologies I use"
+        }
+      ]
+    },
+    {
+      "id": "about-agents",
+      "question": "Has Shimi built AI agents in production?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "My current job: AI agents at CommBox"
+        },
+        {
+          "projectId": "general",
+          "section": "My experience with AI agents and LLMs"
+        }
+      ]
+    },
+    {
+      "id": "about-whatsapp",
+      "question": "What experience does Shimi have with WhatsApp bots?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Work experience: where I have worked, companies and clients"
+        },
+        {
+          "projectId": "general",
+          "section": "My current job: AI agents at CommBox"
+        },
+        {
+          "projectId": "general",
+          "section": "WhatsApp automation for Clalit Health Services"
+        }
+      ]
+    },
+    {
+      "id": "about-contact",
+      "question": "How can I contact Shimi?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "How to contact me: LinkedIn, email and phone"
+        }
+      ]
+    },
+    {
+      "id": "about-phone",
+      "question": "What is Shimi's phone number?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "How to contact me: LinkedIn, email and phone"
+        }
+      ]
+    },
+    {
+      "id": "about-salary",
+      "question": "What is Shimi's salary expectation?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Salary expectations"
+        }
+      ]
+    },
+    {
+      "id": "about-google",
+      "question": "Has Shimi worked at Google?",
+      "project": null,
+      "expected": [
+        {
+          "projectId": "general",
+          "section": "Work experience: where I have worked, companies and clients"
+        }
+      ]
+    },
+    {
       "id": "none-1",
       "question": "What is the capital of France?",
       "project": null,
@@ -631,19 +836,19 @@
     },
     {
       "id": "none-4",
-      "question": "What is Shimi's salary expectation?",
+      "question": "What is Shimi's favourite food?",
       "project": null,
       "expected": []
     },
     {
       "id": "none-5",
-      "question": "What is Shimi's phone number?",
+      "question": "Does Shimi have a driving licence?",
       "project": null,
       "expected": []
     },
     {
       "id": "none-6",
-      "question": "Has Shimi worked at Google?",
+      "question": "Is Shimi married?",
       "project": null,
       "expected": []
     }

@@ -1,6 +1,6 @@
 # Portfolio RAG chatbot
 
-A retrieval-only chatbot for Shimi's portfolio site. A visitor asks a question about one of the projects, and the page shows the most relevant passages from the project documentation, each with the project name, the section and a link to the source. It does not generate answers.
+A retrieval-only chatbot for Shimi's portfolio site. A visitor asks a question about Shimi or one of the projects, and the page shows the most relevant passages from Shimi's profile and the project documentation, each with the project name, the section and a link to the source. It does not generate answers.
 
 Status: live at https://shimig.github.io/portfolio-rag/ and on the [portfolio page](https://shimig.github.io/portfolio-html/docs/). Version 1 is retrieval-only; version 2, which would add generated answers, is [designed but not built](#version-2-plan-generated-answers).
 
@@ -60,7 +60,7 @@ Only documentation is indexed, never source code. Each project's include list in
 
 The portfolio page contributes only a short overview per project (description, pipeline and stack). Its design-choice bullets are left out because the READMEs already cover them, and indexing both would fill the results with the same fact twice.
 
-Hand-written documents in `corpus/overview/` are indexed only after Shimi approves them, by adding the file name to `APPROVED_OVERVIEWS` in `config.js`. An unlisted file is reported and skipped.
+Hand-written documents in `corpus/overview/` are indexed only after Shimi approves them, by adding the file name to `APPROVED_OVERVIEWS` in `config.js`. An unlisted file is reported and skipped. `about-me.md` holds the profile (work, skills, education, contact links); private contact details stay out of it because everything indexed is public. Its passages carry the header "About Shimi".
 
 Sources are fetched with shallow, sparse git clones of public repositories, so the build needs no access token.
 
@@ -97,7 +97,7 @@ With the chosen settings the index has a little over 400 chunks and is about 1.3
 
 ## Evaluation
 
-`eval/questions.json` holds 48 questions: for every project, "Does it connect to any external MCP services?", "Is it deployed? Can people use it?" and "Did AI just build it?"; questions taken from each README; general questions about Shimi's work; and 6 questions that nothing in the corpus answers, to test the "not found" threshold. Each question names its expected chunks by project and section, not chunk id, so the questions survive re-chunking. A question whose answer is not documented yet can be marked `pending`, which leaves it out of the score.
+`eval/questions.json` holds 63 questions: for every project, "Does it connect to any external MCP services?", "Is it deployed? Can people use it?" and "Did AI just build it?"; questions taken from each README; questions about Shimi's background and way of working; and 6 questions that nothing in the corpus answers, to test the "not found" threshold. Each question names its expected chunks by project and section, not chunk id, so the questions survive re-chunking. A question whose answer is not documented yet can be marked `pending`, which leaves it out of the score.
 
 - **recall@k**: share of answerable questions with at least one expected chunk in the top k.
 - **MRR**: mean of 1 / rank of the first expected chunk (0 if not in the top 10).
@@ -126,7 +126,7 @@ With the chosen settings the index has a little over 400 chunks and is about 1.3
 
 - **Model: bge-small-en-v1.5.** It and MiniLM reach the same recall@5 (80 to 85%). MiniLM's best MRR (0.747 at 128 tokens) needs 1,095 chunks, more than the 1,000 planned, a 2.9 MB index, and passages of about one paragraph, too short to read well as an answer. bge-small also separates answerable from unanswerable questions more clearly: the gap between them is 0.038 against 0.026 for MiniLM at its best and 0.003 at 200 tokens.
 - **Chunk size 400, overlap 20%.** The highest recall@5 (85%), the fewest chunks (395) and the smallest index. At 400 tokens a whole 250-word FAQ section fits in one chunk, which is what the FAQ standard is designed for.
-- **Threshold 0.66.** Midway between the lowest best score of an answerable question (0.679, "What programming languages does Shimi work with?") and the highest of an unanswerable one (0.644). It was 0.68 on the first corpus; new documents moved the scores, so it was recalibrated by the same rule on 2026-12-25. The margin is small and rests on 6 unanswerable questions, so recheck it when documents or questions are added.
+- **Threshold 0.67.** Midway between the lowest best score of an answerable question (0.674, "What did Shimi study?") and the highest of an unanswerable one (0.657, "Is Shimi married?"). It was 0.68 on the first corpus and 0.66 before the profile was added; new documents move the scores, so it is recalibrated each time. Any question that names Shimi scores fairly high against the profile, so an unanswerable personal question can still return profile passages. The margin is small and rests on 6 unanswerable questions, so recheck it when documents or questions are added.
 - **k: retrieve 5, show 3.** recall@5 is 85% against 75% at 3; the extra two are kept for project focus and duplicate removal.
 
 The differences between settings are small: with 40 answerable questions, one question is 2.5 points.
@@ -140,22 +140,23 @@ Measured through the same retriever the browser uses (project focus and duplicat
 | 2026-12-24 | 395 | 55% | 75% | 88% | 0.682 | 0 / 0 |
 | 2026-12-25, with the LinkedIn FAQ | 422 | 54% | 80% | 85% | 0.676 | 0 / 0 |
 | 2026-12-25, with this project's FAQ and README | 436 | 57% | 79% | 88% | 0.698 | 0 / 0 |
+| 2026-12-25, with Shimi's profile and 15 questions about it | 446 | 60% | 81% | 89% | 0.723 | 0 / 0 |
 
-The first two rows used threshold 0.68, the last one 0.66. The number of scored questions grew from 40 to 42 as FAQs made pending questions answerable, and the expected passages of five questions were extended to include the new FAQ sections, so the rows are not a strict like-for-like comparison.
+The first two rows used threshold 0.68, the third 0.66, the last 0.67. The number of scored questions grew from 40 to 42, then to 57, as FAQs made pending questions answerable, and the expected passages of five questions were extended to include the new FAQ sections, so the rows are not a strict like-for-like comparison.
 
 Per project, latest snapshot:
 
 | Project | recall@5 | MRR | Questions |
 | --- | --- | --- | --- |
-| Is It Real? | 71% | 0.64 | 7 |
-| Music Manager | 86% | 0.77 | 7 |
-| Job Agents | 86% | 0.66 | 7 |
+| Is It Real? | 57% | 0.59 | 7 |
+| Music Manager | 86% | 0.69 | 7 |
+| Job Agents | 86% | 0.74 | 7 |
 | LinkedIn post pipeline | 100% | 0.59 | 6 |
-| readme-autoupdate | 83% | 0.72 | 6 |
-| Portfolio RAG chatbot | 100% | 0.69 | 5 |
-| General | 100% | 0.88 | 4 |
+| readme-autoupdate | 83% | 0.75 | 6 |
+| Portfolio RAG chatbot | 100% | 0.74 | 5 |
+| General | 100% | 0.81 | 19 |
 
-Five questions still miss: whether Is It Real? is deployed, whether it can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, and whether readme-autoupdate can change code. In each case the right project comes back, but the best passage ranks below fifth.
+Six questions still miss: whether Is It Real? is deployed, whether it works offline, whether it can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, and whether readme-autoupdate can change code. In each case the right project comes back, but the best passage ranks below fifth.
 
 ## Retrieval in the browser
 
@@ -163,7 +164,8 @@ Five questions still miss: whether Is It Real? is deployed, whether it can say a
 
 1. Rejects an empty question, or one longer than `RETRIEVAL.maxQuestionLength`, without embedding it.
 2. Refuses to start if `vectors.json` was built with a different model, version, dimension, pooling or query prefix than the configured model. Mismatched vectors give meaningless scores and no error, so this fails loudly instead.
-3. Embeds the question and scores it against every chunk (brute force; see `src/similarity.js`).
+3. If the question names no project, "you" and "your" are replaced by Shimi's name (`src/person.js`), because the model cannot know who "you" is.
+   Then it embeds the question and scores it against every chunk (brute force; see `src/similarity.js`).
 4. **Project focus**: if the question names a project, by name or alias ("Music Manager", "youtube-music"), only that project's chunks and the general chunks are kept. Questions that name no project, such as "does it use MCP?", search everything, and every result shows its project name.
 5. Collapses near-duplicates: neighbouring chunks of one section share their overlap, so only the better one is kept.
 6. Returns the top 5. If the best score is below the threshold, the status is `not-found` and the UI shows an honest "not found" message instead of the passages.

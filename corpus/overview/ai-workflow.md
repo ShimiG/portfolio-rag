@@ -1,4 +1,4 @@
-# Shimi's way of working
+# About Shimi
 
 ## How I work with AI
 

@@ -9,6 +9,7 @@
 import { decodeVectors } from './index-format.js';
 import { scoreAll, topK } from './similarity.js';
 import { createProjectMatcher } from './project-focus.js';
+import { namePerson } from './person.js';
 
 /** Projects whose chunks stay in a focused search: general work, such as how Shimi uses AI. */
 const ALWAYS_IN_FOCUS = new Set(['general']);
@@ -68,8 +69,11 @@ export function createRetriever({ index, embedder, projects, settings }) {
     if (q === '') return { status: 'empty', focus: [], results: [] };
     if (q.length > settings.maxQuestionLength) return { status: 'too-long', focus: [], results: [] };
 
-    const scores = scoreAll(await embedder.embedQuery(q), vectors, index.dimension);
     const focus = findProjects(q);
+    // With a project named, "you" usually means "one" ("how do you install
+    // Music Manager?"), so only questions without one are rewritten.
+    const query = focus.length > 0 ? q : namePerson(q);
+    const scores = scoreAll(await embedder.embedQuery(query), vectors, index.dimension);
     const inFocus = (i) => focus.includes(index.chunks[i].projectId) || ALWAYS_IN_FOCUS.has(index.chunks[i].projectId);
     let ranking = scores;
     if (focus.length > 0 && settings.projectFocus === 'boost') {
