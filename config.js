@@ -66,8 +66,8 @@ export const RETRIEVAL = {
   topK: 5,
   displayK: 3,
   // Calibrated with the eval: midway between the lowest best score of an
-  // answerable question (0.696) and the highest of an unanswerable one (0.658).
-  threshold: 0.68,
+  // answerable question (0.679) and the highest of an unanswerable one (0.644).
+  threshold: 0.66,
   maxQuestionLength: 300,
   // When a question names a project: 'filter' keeps only that project's
   // chunks (and general ones), 'boost' ranks them higher by focusBoost,

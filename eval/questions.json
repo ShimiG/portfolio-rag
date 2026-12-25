@@ -229,14 +229,22 @@
       "id": "portfolio-rag-mcp",
       "question": "Does the portfolio RAG chatbot connect to any external MCP services?",
       "project": "portfolio-rag",
-      "expected": [],
-      "pending": "No PROJECT_FAQ.md yet, and no document mentions MCP."
+      "expected": [
+        {
+          "projectId": "portfolio-rag",
+          "section": "External services and integrations"
+        }
+      ]
     },
     {
       "id": "portfolio-rag-deployed",
       "question": "Is the portfolio RAG chatbot deployed? Can people use it?",
       "project": "portfolio-rag",
       "expected": [
+        {
+          "projectId": "portfolio-rag",
+          "section": "Status"
+        },
         {
           "projectId": "portfolio-rag",
           "section": "Introduction"
@@ -248,6 +256,10 @@
       "question": "Did AI just build the portfolio RAG chatbot?",
       "project": "portfolio-rag",
       "expected": [
+        {
+          "projectId": "portfolio-rag",
+          "section": "How AI was used in development"
+        },
         {
           "projectId": "general"
         }
