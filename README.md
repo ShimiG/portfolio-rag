@@ -102,19 +102,26 @@ The differences between settings are small: with 40 answerable questions, one qu
 
 ### Baseline
 
-Measured through the same retriever the browser uses (project focus and duplicate collapsing included), with bge-small-en-v1.5, chunk 400, overlap 20%, threshold 0.68: recall@1 55%, recall@3 75%, recall@5 88%, MRR 0.682; 0 false "not found", 0 false matches.
+Measured through the same retriever the browser uses (project focus and duplicate collapsing included), with bge-small-en-v1.5, chunk 400, overlap 20%, threshold 0.68. The sources change over time, so each CI run prints a fresh report in its run summary.
+
+| Snapshot | Chunks | recall@1 | recall@3 | recall@5 | MRR | Wrong "not found" / false matches |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-24 | 395 | 55% | 75% | 88% | 0.682 | 0 / 0 |
+| 2026-12-25 | 422 | 54% | 80% | 85% | 0.676 | 0 / 0 |
+
+Per project on 2026-12-25:
 
 | Project | recall@5 | MRR | Questions |
 | --- | --- | --- | --- |
-| Is It Real? | 86% | 0.64 | 7 |
+| Is It Real? | 71% | 0.64 | 7 |
 | Music Manager | 86% | 0.78 | 7 |
-| Job Agents | 100% | 0.64 | 7 |
-| LinkedIn post pipeline | 80% | 0.50 | 5 |
-| readme-autoupdate | 83% | 0.71 | 6 |
-| Portfolio RAG chatbot | 75% | 0.66 | 4 |
+| Job Agents | 86% | 0.66 | 7 |
+| LinkedIn post pipeline | 100% | 0.59 | 6 |
+| readme-autoupdate | 83% | 0.75 | 6 |
+| Portfolio RAG chatbot | 75% | 0.40 | 4 |
 | General | 100% | 0.88 | 4 |
 
-Two of the five misses ("Did AI just build" for LinkedIn post pipeline and this chatbot) happen because those projects have no PROJECT_FAQ.md yet, so no chunk of theirs covers it; adding the FAQs should fix them.
+Between the two snapshots the LinkedIn post pipeline gained a PROJECT_FAQ.md, which fixed its misses and made its MCP question answerable. The extra 27 chunks also pushed two passages that used to rank in the top five ("Can Is It Real? tell me that a photo is real?" and "Can Job Agents run on local models?") just out of it. The question about how AI was used for this chatbot will be answered once its own PROJECT_FAQ.md is added.
 
 ## Retrieval in the browser
 
@@ -151,6 +158,19 @@ To add it to a page on shimig.github.io:
 
 Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX runtime (25.6 MB). Every file is checked against GitHub Pages' 100 MB file limit at build time.
 
+## Build and deploy
+
+`.github/workflows/build-rag-index.yml` runs on every push to `main`, every Monday at 12:00 UTC, and on demand from the Actions tab. It lints, runs the unit tests, fetches the documentation, builds the index, runs the eval, builds the site and deploys it to GitHub Pages. Pull requests run the same checks and do not deploy.
+
+- **Why a weekly run.** The documentation lives in other repositories, and a push there cannot start this workflow without a cross-repository token. A weekly rebuild keeps the index fresh with no secret at all. A manual run picks up a change straight away.
+- **No secrets.** Every source repository is public, so the fetch needs no token, and Pages deploys with the workflow's own short-lived token. The workflow's default permission is read-only; only the deploy job may write to Pages.
+- **Pinned actions.** Each action is pinned to a full commit, with the version in a comment, so a moved tag cannot change what runs.
+- **Model cache.** The model (about 34 MB) is cached between runs, keyed on `config.js`, where its revision is pinned.
+- **Eval gate.** For now a recall@5 below 80% only adds a warning to the run; it does not block the deploy. The full report is in the run summary. It becomes a hard gate once every project has its FAQ.
+- **Note.** GitHub turns off scheduled workflows after 60 days without activity in the repository; a manual run turns them back on.
+
+One-time setup: in the repository's Settings, Pages, set "Source" to "GitHub Actions". The site is then published at https://shimig.github.io/portfolio-rag/.
+
 ## Layout
 
 | Path | What it is |
@@ -161,4 +181,5 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 | `corpus/` | Documents written for the index that do not live in a project repository. |
 | `eval/` | Retrieval evaluation questions and the eval runner. |
 | `tests/` | Unit tests. |
+| `.github/workflows/` | The build and deploy workflow. |
 | `docs/` | Working notes for this project, such as the list of open FAQ placeholders. |

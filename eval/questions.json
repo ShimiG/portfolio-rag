@@ -137,14 +137,22 @@
       "id": "linkedin-pipeline-mcp",
       "question": "Does the LinkedIn post pipeline connect to any external MCP services?",
       "project": "linkedin-pipeline",
-      "expected": [],
-      "pending": "No PROJECT_FAQ.md yet, and no document mentions MCP."
+      "expected": [
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "External services and integrations"
+        }
+      ]
     },
     {
       "id": "linkedin-pipeline-deployed",
       "question": "Is the LinkedIn post pipeline deployed? Can people use it?",
       "project": "linkedin-pipeline",
       "expected": [
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "Status"
+        },
         {
           "projectId": "linkedin-pipeline",
           "section": "Introduction"
@@ -164,6 +172,10 @@
       "question": "Did AI just build the LinkedIn post pipeline?",
       "project": "linkedin-pipeline",
       "expected": [
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "How AI was used in development"
+        },
         {
           "projectId": "general"
         }
@@ -437,6 +449,10 @@
         {
           "projectId": "linkedin-pipeline",
           "section": "Costs and limits"
+        },
+        {
+          "projectId": "linkedin-pipeline",
+          "section": "External services and integrations"
         }
       ]
     },
