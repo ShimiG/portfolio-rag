@@ -12,7 +12,7 @@ Each project that uses the shared AI-usage text gets one sentence about a decisi
 | Job Agents | ShimiG/job-search-agent-wf | No | No |
 | LinkedIn post pipeline | ShimiG/linkedin-post-pipeline | No | No |
 | readme-autoupdate | ShimiG/readme-autoupdate | No | No |
-| Portfolio RAG chatbot | ShimiG/portfolio-rag | No (FAQ not yet written) | No |
+| Portfolio RAG chatbot | ShimiG/portfolio-rag | Yes | No |
 
 Music Manager uses its own AI-usage text, which has no project-specific sentence.
 
@@ -20,9 +20,9 @@ Music Manager uses its own AI-usage text, which has no project-specific sentence
 
 | Repository | Fix |
 | --- | --- |
-| All six existing FAQs | Rename `## How AI was used` to `## How AI was used in development`. |
-| All six existing FAQs | Replace the AI section with the approved text, word for word. The current sections add claims that are not in it. |
-| All six existing FAQs | Use the approved secrets wording: "I never paste API keys, tokens or other secrets into any AI tool". |
-| ShimiG/portfolio-rag | Create PROJECT_FAQ.md (planned for Phase 10). |
+| The five other FAQs | Rename `## How AI was used` to `## How AI was used in development`. |
+| The five other FAQs | Replace the AI section with the approved text, word for word. The current sections add claims that are not in it. |
+| The five other FAQs | Use the approved secrets wording: "I never paste API keys, tokens or other secrets into any AI tool". |
+| ShimiG/job-search-agent-wf | Shorten two sections to 250 words or fewer: External services and integrations (254) and Known limitations (257). |
 
-Checked on 2026-12-25 against the files on each default branch: the LinkedIn post pipeline FAQ now exists, and none of the six FAQs has the new heading, the approved AI text or a placeholder yet.
+Checked on 2026-12-25 with `npm run check:faq`, which lists what is still open. All six projects now have a FAQ. This repository's own passes, apart from its placeholder.
