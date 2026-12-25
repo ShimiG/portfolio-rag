@@ -61,12 +61,10 @@ jobs:
       - name: Build the index
         run: node scripts/build-index.js --no-fetch
 
-      # Warning only for now, as agreed in the plan: a drop below 80% recall@5
-      # marks the run but does not block the deploy. The full report is in the
-      # run summary. Once the FAQs are complete this becomes a hard gate.
+      # A hard gate: below 80% recall@5 nothing is deployed, and the site keeps
+      # the last good index. The full report is in the run summary.
       - name: Retrieval eval
         id: eval
-        continue-on-error: true
         run: |
           set -o pipefail
           node eval/run-eval.js --min-recall 0.8 | tee eval-report.txt
@@ -80,7 +78,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.eval.outcome }}" = "failure" ]; then
-            echo "::warning title=Retrieval eval::recall@5 is below 80%. See the run summary."
+            echo "::error title=Retrieval eval::The eval failed or recall@5 is below 80%, so nothing was deployed. See the run summary."
           fi
 
       - name: Build the site

@@ -225,9 +225,9 @@ Each project should have a `PROJECT_FAQ.md` with the same five sections, so the 
 - exactly the five headings, in order;
 - 60 to 250 words per section, so one section is about one chunk;
 - each section opens with the project name, because a passage is shown on its own;
-- the section on AI use is the approved text, word for word.
+- the section on AI use is the approved text, word for word, including the project-specific sentence.
 
-It also warns about project-specific sentences that are not written yet. Those placeholders are removed before indexing, so visitors never see them. To check one file while writing it: `node scripts/check-faq.js path/to/PROJECT_FAQ.md --project job-agents`. Open items are tracked in `docs/faq-open-items.md`.
+It also warns about project-specific sentences that are not written yet. Their placeholders are removed before indexing, so visitors never see them. To check one file while writing it: `node scripts/check-faq.js path/to/PROJECT_FAQ.md --project job-agents`. Open items are tracked in `docs/faq-open-items.md`.
 
 ## Build and deploy
 
@@ -237,7 +237,7 @@ It also warns about project-specific sentences that are not written yet. Those p
 - **No secrets.** Every source repository is public, so the fetch needs no token, and Pages deploys with the workflow's own short-lived token. The workflow's default permission is read-only; only the deploy job may write to Pages.
 - **Pinned actions.** Each action is pinned to a full commit, with the version in a comment, so a moved tag cannot change what runs.
 - **Model cache.** The model (about 34 MB) is cached between runs, keyed on `config.js`, where its revision is pinned.
-- **Eval gate.** For now a recall@5 below 80% only adds a warning to the run; it does not block the deploy. The full report is in the run summary. It becomes a hard gate once every project has its FAQ.
+- **Eval gate.** A recall@5 below 80% stops the deploy, so the site keeps the last good index. The full report is in the run summary. It was only a warning until every project had a complete FAQ.
 - **Note.** GitHub turns off scheduled workflows after 60 days without activity in the repository; a manual run turns them back on.
 
 One-time setup: in the repository's Settings, Pages, set "Source" to "GitHub Actions". The site is then published at https://shimig.github.io/portfolio-rag/.

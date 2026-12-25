@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkFaq, sections } from '../scripts/check-faq.js';
-import { FAQ_HEADINGS, PLACEHOLDER, standardAiText, MUSIC_MANAGER_AI_TEXT } from '../scripts/lib/faq-standard.js';
+import { FAQ_HEADINGS, PLACEHOLDER, PROJECT_SENTENCES, standardAiText, MUSIC_MANAGER_AI_TEXT } from '../scripts/lib/faq-standard.js';
 import { cleanMarkdown } from '../scripts/normalize.js';
 
 const project = { id: 'demo', name: 'Demo App' };
@@ -44,6 +44,13 @@ test('a placeholder hidden in an HTML comment is still reported, and does not ch
   const { errors, warnings } = checkFaq(faq({ ai }), project);
   assert.deepEqual(errors, []);
   assert.match(warnings.join(), /still a placeholder/);
+});
+
+test('a project with a written sentence must include it, in its place', () => {
+  const rag = { id: 'portfolio-rag', name: 'Demo App' };
+  const withSentence = standardAiText('Demo App', PROJECT_SENTENCES['portfolio-rag']);
+  assert.deepEqual(checkFaq(faq({ ai: withSentence }), rag), { errors: [], warnings: [] });
+  assert.match(checkFaq(faq({ ai: standardAiText('Demo App') }), rag).errors.join(), /approved text/);
 });
 
 test('Music Manager uses its own text and needs no placeholder', () => {

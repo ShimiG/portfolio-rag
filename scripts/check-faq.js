@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FAQ_FILE, PROJECTS } from '../config.js';
-import { FAQ_HEADINGS, MAX_WORDS, MIN_WORDS, PLACEHOLDER, approvedAiText } from './lib/faq-standard.js';
+import { FAQ_HEADINGS, MAX_WORDS, MIN_WORDS, PLACEHOLDER, PROJECT_SENTENCES, approvedAiText } from './lib/faq-standard.js';
 
 const REPO_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -69,11 +69,10 @@ export function checkFaq(markdown, project) {
     if (visible(ai.body) !== flatten(approvedAiText(project))) {
       errors.push('"How AI was used in development" must be the approved text, word for word (see scripts/lib/faq-standard.js)');
     }
-    if (project.id !== 'music-manager' && ai.body.includes(PLACEHOLDER)) {
-      warnings.push('the project-specific sentence is still a placeholder');
-    } else if (project.id !== 'music-manager') {
-      warnings.push(`no placeholder ${PLACEHOLDER}; add one, or the project-specific sentence if it is written`);
+    if (project.id !== 'music-manager' && !PROJECT_SENTENCES[project.id]) {
+      warnings.push('the project-specific sentence is not written yet');
     }
+    if (ai.body.includes(PLACEHOLDER)) warnings.push('the project-specific sentence is still a placeholder');
   }
   return { errors, warnings };
 }
