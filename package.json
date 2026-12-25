@@ -17,6 +17,7 @@
     "build": "node scripts/build-index.js && node scripts/build-site.js",
     "build:site": "node scripts/build-site.js",
     "serve": "node scripts/serve.js",
+    "check:faq": "node scripts/check-faq.js",
     "eval": "node eval/run-eval.js"
   },
   "devDependencies": {
