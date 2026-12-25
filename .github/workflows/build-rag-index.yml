@@ -1,0 +1,110 @@
+# Builds the search index from the public project repositories, checks
+# retrieval quality, and publishes the static site to GitHub Pages.
+#
+# No secrets are used: every source repository is public, so the fetch runs
+# without a token, and Pages deploys with the workflow's own short-lived
+# OIDC token. Pull requests run every check but never deploy.
+
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Mondays 12:00 UTC: picks up documentation changes in the source repos,
+    # which cannot trigger this workflow themselves without a cross-repo token.
+    - cron: '0 12 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      # The model files are pinned to a revision in config.js, so the cache key
+      # follows that file and the lockfile. Older entries are reused as a
+      # fallback: transformers.js stores files per revision, so a stale entry
+      # is never used for a different revision, only skipped.
+      - name: Restore the embedding model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/models
+          key: models-${{ hashFiles('config.js', 'package-lock.json') }}
+          restore-keys: models-
+
+      - name: Fetch the project documentation
+        run: npm run fetch
+
+      - name: Build the index
+        run: node scripts/build-index.js --no-fetch
+
+      # Warning only for now, as agreed in the plan: a drop below 80% recall@5
+      # marks the run but does not block the deploy. The full report is in the
+      # run summary. Once the FAQs are complete this becomes a hard gate.
+      - name: Retrieval eval
+        id: eval
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node eval/run-eval.js --min-recall 0.8 | tee eval-report.txt
+      - name: Publish the eval report
+        if: always() && steps.eval.outcome != 'skipped'
+        run: |
+          {
+            echo '## Retrieval eval'
+            echo '```'
+            cat eval-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.eval.outcome }}" = "failure" ]; then
+            echo "::warning title=Retrieval eval::recall@5 is below 80%. See the run summary."
+          fi
+
+      - name: Build the site
+        run: npm run build:site
+
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
