@@ -191,7 +191,7 @@ export const APPROVED_OVERVIEWS = [
 export const PORTFOLIO = {
   repo: 'portfolio-html',
   page: 'docs/index.html',
-  siteUrl: 'https://shimig.github.io/portfolio-html/docs/',
+  siteUrl: 'https://shimig.github.io/portfolio-html/',
 };
 
 /** Projects that must have a PROJECT_FAQ.md. A missing one is reported. */
