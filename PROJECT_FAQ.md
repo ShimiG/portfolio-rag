@@ -6,7 +6,7 @@ Portfolio RAG chatbot (GitHub repository ShimiG/portfolio-rag) is a retrieval-on
 
 ## Status
 
-Portfolio RAG chatbot is live at https://shimig.github.io/portfolio-rag/ and is part of the portfolio page at https://shimig.github.io/portfolio-html/docs/. The repository has no release tags, no GitHub releases and no CHANGELOG; `package.json` gives version 0.1.0. A GitHub Actions workflow (`.github/workflows/build-rag-index.yml`) runs lint, unit tests and the retrieval eval, rebuilds the index and deploys the site on every push to `main`, every Monday at 12:00 UTC, and on demand. Pull requests run the same checks without deploying. The repository is public under the MIT license. Generated answers with citations are planned as a second version and are not built.
+Portfolio RAG chatbot is live at https://shimig.github.io/portfolio-rag/ and is part of the portfolio page at https://shimig.github.io/portfolio-html/. The repository has no release tags, no GitHub releases and no CHANGELOG; `package.json` gives version 0.1.0. A GitHub Actions workflow (`.github/workflows/build-rag-index.yml`) runs lint, unit tests and the retrieval eval, rebuilds the index and deploys the site on every push to `main`, every Monday at 12:00 UTC, and on demand. Pull requests run the same checks without deploying. The repository is public under the MIT license. Generated answers with citations are planned as a second version and are not built.
 
 ## External services and integrations
 

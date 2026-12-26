@@ -2,7 +2,7 @@
 
 A retrieval-only chatbot for Shimi's portfolio site. A visitor asks a question about Shimi or one of the projects, and the page shows the most relevant passages from Shimi's profile and the project documentation, each with the project name, the section and a link to the source. It does not generate answers.
 
-Status: live at https://shimig.github.io/portfolio-rag/ and on the [portfolio page](https://shimig.github.io/portfolio-html/docs/). Version 1 is retrieval-only; version 2, which would add generated answers, is [designed but not built](#version-2-plan-generated-answers).
+Status: live at https://shimig.github.io/portfolio-rag/ and on the [portfolio page](https://shimig.github.io/portfolio-html/). Version 1 is retrieval-only; version 2, which would add generated answers, is [designed but not built](#version-2-plan-generated-answers).
 
 ## Architecture
 

@@ -77,7 +77,7 @@ test('chunks carry the contextual header and full metadata', () => {
       projectName: 'Music Manager',
       type: 'overview',
       sourcePath: 'portfolio-html/docs/index.html#music-manager',
-      sourceUrl: 'https://shimig.github.io/portfolio-html/docs/#music-manager',
+      sourceUrl: 'https://shimig.github.io/portfolio-html/#music-manager',
       markdown: 'Intro without heading.\n',
     },
   ];

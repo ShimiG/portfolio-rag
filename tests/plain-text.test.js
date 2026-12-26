@@ -26,7 +26,7 @@ test('shortens at a word boundary', () => {
 
 test('only links to the owner repositories and site are allowed', () => {
   assert.ok(isSafeLink('https://github.com/ShimiG/music-manager/blob/abc/README.md#status'));
-  assert.ok(isSafeLink('https://shimig.github.io/portfolio-html/docs/#job-agents'));
+  assert.ok(isSafeLink('https://shimig.github.io/portfolio-html/#job-agents'));
   assert.ok(!isSafeLink('javascript:alert(1)'));
   assert.ok(!isSafeLink('https://github.com/someone-else/repo'));
   assert.ok(!isSafeLink('http://github.com/ShimiG/x'));
