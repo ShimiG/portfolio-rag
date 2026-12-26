@@ -11,6 +11,8 @@
     "ALLOWED_ORIGIN": "https://shimig.github.io",
     "SITE": "https://shimig.github.io/portfolio-rag/"
   },
+  // Workers AI. No API key: the binding belongs to the account.
+  "ai": { "binding": "AI" },
   // One object holds the limits and the usage table. It is created by the
   // first deploy, so there is no database to set up by hand.
   "durable_objects": {

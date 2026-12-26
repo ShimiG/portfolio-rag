@@ -220,18 +220,21 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 ## Answer service (in progress)
 
-`worker/` is a small Cloudflare Worker that will write the answers of version 2. It has no language model yet and the chat does not call it: this step puts the limits, the usage table and the deployment in place first, so later faults are easier to locate.
+`worker/` is a small Cloudflare Worker that will write the answers of version 2. The chat does not call it yet: the answers are tested on the service's own address first.
 
-`POST /ask` takes a question and the keys of up to five passages. It checks the limits, loads the passages from this site, records the outcome and replies with a `status`.
+`POST /ask` takes a question and the keys of up to five passages. It checks the limits, loads the passages from this site, asks the language model for a short answer from them, checks its sources, records the outcome and replies with a `status`. Up to two earlier questions can be sent along, so a follow-up such as "and does it use MCP?" is understood.
 
 | Decision | Why |
 | --- | --- |
 | The browser sends passage keys, not text | The service only ever works on published documents, so a stranger cannot use it to run prompts on their own text. |
 | One file per passage, `passages/<key>.json` | Reading the whole index would use too much of the 10 ms of processing time the free plan allows. The key is a hash of the content, so it always means exactly one text, and a rebuilt index needs no new deployment of the Worker. |
+| The model decides whether the passages answer the question | A similarity score cannot tell "Is Shimi married?" from a question the profile answers. The model starts each reply with one of five outcomes: answered, partial, not covered, off-topic or chat. |
+| Factual answers without a valid source are thrown away | The reader can check every claim. Numbers that match no passage are removed. The backup model then gets one try, and if that fails too the chat shows passages. |
+| Cloudflare Workers AI, starting with Gemma 4 26B | Free up to about 350 answers a day, no API key, and not used for training. The model is one line in `worker/src/models.js`. GLM 4.7 Flash is the backup, and gpt-oss-20b is there for comparison. |
 | Limits and usage in one Durable Object | It handles requests one at a time, so the daily limit is exact everywhere. It is created by the first deploy, while a D1 database would have to be set up by hand and needs wider deployment permissions. |
 | 250 questions a day, 10 a minute per visitor | Stays inside the free AI allowance and stops one visitor from using it up. Set in `worker/src/limits.js`. |
 
-**Stored per question:** time, outcome, projects named, duration, model and tokens. The question and the IP address are not stored; the address is held in memory for a minute to apply the limit.
+**Stored per question:** time, outcome, projects named, duration, model and tokens. The text of a question is kept only when the documents do not cover it, to show what is missing. It is stored apart from the rest and deleted after 30 days. The IP address is never stored; it is held in memory for a minute to apply the limit.
 
 **Setup, once:** in the Cloudflare dashboard, go to Workers & Pages, create an application by importing this repository, name it `portfolio-rag`, and set the root directory to `worker`. The deploy command stays `npx wrangler deploy`. Turn off builds for branches other than `main`. Cloudflare then deploys each push to `main`, and no Cloudflare token is stored in GitHub.
 

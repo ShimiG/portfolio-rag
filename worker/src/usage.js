@@ -15,7 +15,19 @@ export class Usage extends DurableObject {
     return this.store.admit(visitor, Date.now());
   }
 
-  record(entry) {
+  async record(entry) {
     this.store.record(entry, Date.now());
+    await this.schedulePurge();
+  }
+
+  /** Called by Cloudflare at the time set below, also when nobody visits. */
+  async alarm() {
+    this.store.purge(Date.now());
+    await this.schedulePurge();
+  }
+
+  async schedulePurge() {
+    const at = this.store.nextPurge();
+    if (at !== null && (await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(at);
   }
 }

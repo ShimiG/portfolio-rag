@@ -9,6 +9,10 @@ export const LIMITS = {
   perMinute: 10,
   // Passages the browser may send with a question.
   maxPassages: 5,
-  // Request body, in bytes. A valid request is far smaller.
-  maxBody: 4096,
+  // Earlier questions sent along, so that a follow-up can be understood.
+  maxPrevious: 2,
+  // Request body, in bytes. Three questions in any language fit.
+  maxBody: 8192,
+  // How long the text of a question that the documents do not cover is kept.
+  unansweredDays: 30,
 };

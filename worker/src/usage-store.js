@@ -5,6 +5,7 @@
 import { LIMITS } from './limits.js';
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 /** @param {number} now milliseconds */
 export const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
@@ -15,8 +16,8 @@ export const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
  */
 export function createUsageStore(sql, limits = LIMITS) {
   sql.exec('CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, admitted INTEGER NOT NULL)');
-  // One row per admitted question. Neither the question nor the IP address
-  // is stored.
+  // One row per admitted question. Neither its text nor the IP address is
+  // stored here.
   sql.exec(`CREATE TABLE IF NOT EXISTS questions (
     id INTEGER PRIMARY KEY,
     at TEXT NOT NULL,
@@ -27,6 +28,10 @@ export function createUsageStore(sql, limits = LIMITS) {
     tokens_in INTEGER,
     tokens_out INTEGER
   )`);
+
+  // Questions the documents do not cover: they show what is missing. Not
+  // linked to the table above.
+  sql.exec('CREATE TABLE IF NOT EXISTS unanswered (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, question TEXT NOT NULL)');
 
   // Visitor -> times of recent questions. Kept in memory only.
   const recent = new Map();
@@ -58,8 +63,8 @@ export function createUsageStore(sql, limits = LIMITS) {
     return counted.length > 0 ? 'ok' : 'daily-limit';
   }
 
-  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number }} entry */
-  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null }, now) {
+  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number, question?: string }} entry */
+  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null, question }, now) {
     sql.exec(
       'INSERT INTO questions (at, outcome, projects, ms, model, tokens_in, tokens_out) VALUES (?, ?, ?, ?, ?, ?, ?)',
       new Date(now).toISOString(),
@@ -70,7 +75,21 @@ export function createUsageStore(sql, limits = LIMITS) {
       tokensIn,
       tokensOut,
     );
+    if (question !== undefined) sql.exec('INSERT INTO unanswered (at, question) VALUES (?, ?)', now, question);
   }
 
-  return { admit, record };
+  const keep = limits.unansweredDays * DAY;
+
+  /** Deletes question texts that have been kept long enough. */
+  function purge(now) {
+    sql.exec('DELETE FROM unanswered WHERE at <= ?', now - keep);
+  }
+
+  /** @returns {number | null} when the oldest question text must be deleted */
+  function nextPurge() {
+    const [{ oldest }] = sql.exec('SELECT MIN(at) AS oldest FROM unanswered').toArray();
+    return oldest === null ? null : oldest + keep;
+  }
+
+  return { admit, record, purge, nextPurge };
 }

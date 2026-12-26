@@ -1,6 +1,7 @@
 /** Reads and checks what the browser sent. */
 import { RETRIEVAL } from '../../config.js';
 import { LIMITS } from './limits.js';
+import { MODELS } from './models.js';
 
 /** Name of a passage file: the start of a SHA-256 hash (see src/passages.js). */
 const KEY = /^[0-9a-f]{16}$/;
@@ -22,9 +23,15 @@ async function readBody(request) {
   return new Blob(chunks).text();
 }
 
+/** @returns {string | null} the trimmed question, or null when it is not one */
+function asQuestion(value) {
+  const question = typeof value === 'string' ? value.trim() : '';
+  return question === '' || question.length > RETRIEVAL.maxQuestionLength ? null : question;
+}
+
 /**
  * @param {Request} request
- * @returns {Promise<{ question: string, passages: string[] } | null>} null when anything is wrong with it
+ * @returns {Promise<{ question: string, passages: string[], previous: string[], model?: string } | null>} null when anything is wrong with it
  */
 export async function readQuestion(request) {
   const body = await readBody(request);
@@ -35,11 +42,20 @@ export async function readQuestion(request) {
   } catch {
     return null;
   }
-  const question = typeof data?.question === 'string' ? data.question.trim() : '';
-  if (question === '' || question.length > RETRIEVAL.maxQuestionLength) return null;
+  const question = asQuestion(data?.question);
+  if (question === null) return null;
   const passages = data.passages;
   if (!Array.isArray(passages) || passages.length === 0 || passages.length > LIMITS.maxPassages) return null;
   // Keys go into an address, so nothing but a key may pass.
   if (!passages.every((k) => typeof k === 'string' && KEY.test(k))) return null;
-  return { question, passages: [...new Set(passages)] };
+  // Only the visitor's own questions, not the answers: those would come from
+  // the browser, where they could have been changed.
+  const previous = data.previous ?? [];
+  if (!Array.isArray(previous) || previous.length > LIMITS.maxPrevious) return null;
+  const earlier = previous.map(asQuestion);
+  if (earlier.includes(null)) return null;
+  // Used by the answer tests to compare models. Only listed ones are allowed.
+  const model = data.model;
+  if (model !== undefined && !(typeof model === 'string' && Object.hasOwn(MODELS, model))) return null;
+  return { question, passages: [...new Set(passages)], previous: earlier, model };
 }

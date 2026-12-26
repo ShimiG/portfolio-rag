@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createUsageStore } from '../worker/src/usage-store.js';
 import { handle } from '../worker/src/handler.js';
+import { answer } from '../worker/src/answer.js';
+import { buildMessages, readReply } from '../worker/src/prompt.js';
+import { MODELS, MAIN, BACKUP } from '../worker/src/models.js';
 
 /** The part of Cloudflare's SQL interface the store uses, over Node's SQLite. */
 function memorySql() {
@@ -11,7 +14,7 @@ function memorySql() {
 }
 
 const NOON = Date.parse('2026-12-26T12:00:00Z');
-const limits = { perDay: 5, perMinute: 2 };
+const limits = { perDay: 5, perMinute: 2, unansweredDays: 30 };
 
 test('a visitor is limited per minute, others are not affected', () => {
   const store = createUsageStore(memorySql(), limits);
@@ -40,9 +43,11 @@ const env = { ALLOWED_ORIGIN: ORIGIN, SITE: `${ORIGIN}/portfolio-rag/` };
 const KEY = 'a1b2c3d4e5f60718';
 const passage = { projectId: 'music-manager', projectName: 'Music Manager', section: 'Status', sourceUrl: 'https://x', text: 'Released.' };
 
+const completion = (content, finish_reason = 'stop') => ({ choices: [{ message: { content }, finish_reason }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
+
 /** Sends one request to the handler with stand-ins for the site and the usage object. */
-async function ask(body, { method = 'POST', origin = ORIGIN, path = '/ask', decision = 'ok', site = { [KEY]: passage }, record } = {}) {
-  const calls = { admitted: [], recorded: [], fetched: [], pending: [] };
+async function ask(body, { method = 'POST', origin = ORIGIN, path = '/ask', decision = 'ok', site = { [KEY]: passage }, record, replies = ['OUTCOME: answered\nMusic Manager is released [1].'] } = {}) {
+  const calls = { admitted: [], recorded: [], fetched: [], pending: [], prompts: [] };
   const request = new Request(`https://worker.test${path}`, {
     method,
     headers: { ...(origin ? { origin } : {}), 'cf-connecting-ip': '192.0.2.1' },
@@ -52,6 +57,14 @@ async function ask(body, { method = 'POST', origin = ORIGIN, path = '/ask', deci
     usage: {
       admit: async (v) => { calls.admitted.push(v); return decision; },
       record: record ?? (async (e) => { calls.recorded.push(e); }),
+    },
+    ai: {
+      run: async (id, input) => {
+        calls.prompts.push({ id, ...input });
+        const content = replies[calls.prompts.length - 1];
+        if (content === undefined) throw new Error('model unavailable');
+        return completion(content);
+      },
     },
     waitUntil: (p) => calls.pending.push(p),
     fetchFn: async (url) => {
@@ -65,20 +78,92 @@ async function ask(body, { method = 'POST', origin = ORIGIN, path = '/ask', deci
   return { code: response.status, headers: response.headers, json: text ? JSON.parse(text) : null, ...calls };
 }
 
-test('loads the passages from the site and records the question without its text', async () => {
+test('answers from the passages on the site and records the question without its text', async () => {
   const r = await ask({ question: ' Is Music Manager deployed? ', passages: [KEY, KEY] });
   assert.equal(r.code, 200);
-  assert.deepEqual(r.json, { status: 'no-model', sources: [{ key: KEY, projectName: 'Music Manager', section: 'Status', sourceUrl: 'https://x' }] });
+  assert.deepEqual(r.json, { status: 'answer', outcome: 'answered', answer: 'Music Manager is released [1].', sources: [{ key: KEY, projectName: 'Music Manager', section: 'Status', sourceUrl: 'https://x' }] });
   assert.deepEqual(r.fetched, [`${ORIGIN}/portfolio-rag/passages/${KEY}.json`]);
   assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
   const [{ ms, ...entry }] = r.recorded;
   assert.ok(ms >= 0);
-  assert.deepEqual(entry, { outcome: 'no-model', projects: ['music-manager'] });
+  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], model: MAIN, tokensIn: 100, tokensOut: 20 });
 });
 
 test('passages from an outdated page are reported, not guessed', async () => {
   const r = await ask({ question: 'Hi', passages: ['0000000000000000'] });
-  assert.deepEqual([r.code, r.json.status], [200, 'no-passages']);
+  assert.deepEqual([r.code, r.json.status, r.prompts.length], [200, 'no-passages', 0]);
+});
+
+test('the backup model answers when the main one fails or gives an unusable reply', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const r = await ask({ question: 'Hi', passages: [KEY] }, { replies: ['no outcome line', 'OUTCOME: chat\nHello!'] });
+  assert.deepEqual(r.prompts.map((p) => p.id), [MODELS[MAIN].id, MODELS[BACKUP].id]);
+  assert.equal(r.json.answer, 'Hello!');
+  assert.equal(r.recorded[0].model, BACKUP);
+  assert.equal(r.recorded[0].tokensIn, 200);
+});
+
+test('without any usable reply the chat is told to show passages', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const r = await ask({ question: 'Hi', passages: [KEY] }, { replies: [] });
+  assert.deepEqual([r.code, r.json], [200, { status: 'model-failed' }]);
+  assert.equal(r.recorded[0].outcome, 'model-failed');
+});
+
+test('only the text of a question that is not covered is kept', async () => {
+  for (const [outcome, kept] of [['not-covered', 'Is Shimi married?'], ['off-topic', undefined], ['chat', undefined]]) {
+    const r = await ask({ question: 'Is Shimi married?', passages: [KEY] }, { replies: [`OUTCOME: ${outcome}\nText.`] });
+    assert.equal(r.recorded[0].question, kept, outcome);
+  }
+});
+
+test('one model can be tested without the backup hiding its failures', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const r = await ask({ question: 'Hi', passages: [KEY], model: 'gpt-oss' }, { replies: [] });
+  assert.deepEqual(r.prompts.map((p) => p.id), [MODELS['gpt-oss'].id]);
+});
+
+test('a slow or cut-off reply counts as a failure', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const input = { question: 'Hi', passages: [passage], previous: [] };
+  const slow = await answer(input, { run: () => new Promise(() => {}) }, 5);
+  assert.equal(slow.reply, null);
+  const cut = await answer(input, { run: async () => completion('OUTCOME: chat\nHello', 'length') });
+  assert.equal(cut.reply, null);
+});
+
+test('the prompt numbers the passages and marks earlier questions as context', () => {
+  const [system, user] = buildMessages('And does it use MCP?', [passage, { ...passage, section: 'Overview' }], ['Is Music Manager released?']);
+  assert.match(system.content, /Use only facts stated in the numbered passages/);
+  assert.match(user.content, /\[1\] Music Manager - Status\nReleased\.\n\n\[2\] Music Manager - Overview/);
+  assert.match(user.content, /- Is Music Manager released\?\n\nQuestion: And does it use MCP\?$/);
+  assert.doesNotMatch(buildMessages('Hi', [passage], [])[1].content, /Earlier/);
+});
+
+test('source numbers are checked and renumbered', () => {
+  assert.deepEqual(readReply('OUTCOME: answered\nA is B [3]. C [1, 3]. D [9].', 3), { outcome: 'answered', answer: 'A is B [1]. C [2][1]. D.', used: [2, 0] });
+  assert.deepEqual(readReply('**OUTCOME: Partial**\n\nA **is** B【2】.', 2), { outcome: 'partial', answer: 'A is B [1].', used: [1] });
+});
+
+test('unusable replies are refused', () => {
+  for (const bad of [undefined, null, '', 'Just text [1].', 'OUTCOME: great\nText [1].', 'OUTCOME: answered', 'OUTCOME: answered\nNo source.', 'OUTCOME: partial\nWrong source [7].']) {
+    assert.equal(readReply(bad, 3), null, String(bad));
+  }
+});
+
+test('question texts are deleted after 30 days', () => {
+  const sql = memorySql();
+  const store = createUsageStore(sql, limits);
+  const day = 86_400_000;
+  const entry = { outcome: 'not-covered', projects: [], ms: 5 };
+  assert.equal(store.nextPurge(), null);
+  store.record({ ...entry, question: 'old' }, NOON);
+  store.record({ ...entry, question: 'new' }, NOON + day);
+  store.record({ ...entry, outcome: 'answered' }, NOON);
+  assert.equal(store.nextPurge(), NOON + 30 * day);
+  store.purge(NOON + 30 * day);
+  assert.deepEqual(sql.exec('SELECT question FROM unanswered').toArray().map((r) => r.question), ['new']);
+  assert.equal(sql.exec('SELECT COUNT(*) AS n FROM questions').toArray()[0].n, 3);
 });
 
 test('bad requests are refused before they count towards a limit', async () => {
@@ -86,7 +171,8 @@ test('bad requests are refused before they count towards a limit', async () => {
   const bad = [
     'not json', 'null', {}, { ...good, question: ' ' }, { ...good, question: 'x'.repeat(301) }, { ...good, question: 5 },
     { ...good, passages: [] }, { ...good, passages: 'x' }, { ...good, passages: ['../config.js'] }, { ...good, passages: [KEY + '/..'] },
-    { ...good, passages: Array(6).fill(KEY) }, { ...good, padding: 'x'.repeat(5000) },
+    { ...good, passages: Array(6).fill(KEY) }, { ...good, padding: 'x'.repeat(9000) },
+    { ...good, previous: ['a', 'b', 'c'] }, { ...good, previous: [''] }, { ...good, previous: 'a' }, { ...good, model: 'gpt-5' }, { ...good, model: 'toString' },
   ];
   for (const body of bad) {
     const r = await ask(body);
