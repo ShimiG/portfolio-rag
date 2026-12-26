@@ -82,7 +82,7 @@ export const RETRIEVAL = {
  * Empty means nothing is counted anywhere.
  */
 export const STATS = {
-  siteCode: '',
+  siteCode: 'shimi-g',
 };
 
 /**
