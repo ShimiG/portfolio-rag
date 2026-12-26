@@ -86,3 +86,17 @@ test('near-duplicate check needs same project, same section and shared text', ()
   assert.ok(!isNearDuplicate(a, { ...entries[1].chunk, section: 'Other' }));
   assert.ok(!isNearDuplicate(a, entries[2].chunk));
 });
+
+test('a follow-up question keeps the project the visitor named before', async () => {
+  const asked = [];
+  const spy = { model, embedQuery: async (q) => { asked.push(q); return at(0); } };
+  const r = createRetriever({ index: makeIndex(entries), embedder: spy, projects, settings });
+  const previous = ['Is Alpha deployed?', 'Is Beta deployed?'];
+
+  assert.deepEqual((await r.retrieve('Does it use MCP?', { previous })).focus, ['beta']);
+  assert.equal(asked[0], 'Beta: Does it use MCP?');
+  // A project named now wins, and a question that refers to nothing has no focus.
+  assert.deepEqual((await r.retrieve('And Alpha, does it?', { previous })).focus, ['alpha']);
+  assert.deepEqual((await r.retrieve('What did Shimi study?', { previous })).focus, []);
+  assert.deepEqual((await r.retrieve('Does it use MCP?')).focus, []);
+});

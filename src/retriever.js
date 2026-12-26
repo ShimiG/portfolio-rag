@@ -14,6 +14,9 @@ import { namePerson } from './person.js';
 /** Projects whose chunks stay in a focused search: general work, such as how Shimi uses AI. */
 const ALWAYS_IN_FOCUS = new Set(['general']);
 
+/** Words that point back to something said before: "And does it use MCP?" */
+const REFERS_BACK = /\b(?:it|its|this|that|they|their|them)\b/i;
+
 /**
  * Throws unless the index was built with exactly the configured model.
  * Vectors from a different model, version or pooling live in a different
@@ -57,22 +60,34 @@ export function createRetriever({ index, embedder, projects, settings }) {
   assertCompatible(index, embedder.model);
   const vectors = decodeVectors(index.vectors, index.count, index.dimension);
   const findProjects = createProjectMatcher(projects);
+  const nameOf = new Map(projects.map((p) => [p.id, p.name]));
+
+  /** The project a follow-up question refers to: the last one the visitor named. */
+  function projectReferredTo(question, previous) {
+    if (!REFERS_BACK.test(question)) return [];
+    return previous.map(findProjects).findLast((found) => found.length > 0) ?? [];
+  }
 
   /**
    * @param {string} question
-   * @param {{ k?: number }} [options]
+   * @param {{ k?: number, previous?: string[] }} [options] `previous`: the
+   *   visitor's earlier questions, oldest first, to understand a follow-up
    * @returns {Promise<{ status: 'ok' | 'not-found' | 'empty' | 'too-long', focus: string[], results: { chunk: object, score: number }[] }>}
    *   results are ordered best first; show them only when status is 'ok'
    */
-  async function retrieve(question, { k = settings.topK } = {}) {
+  async function retrieve(question, { k = settings.topK, previous = [] } = {}) {
     const q = question.trim();
     if (q === '') return { status: 'empty', focus: [], results: [] };
     if (q.length > settings.maxQuestionLength) return { status: 'too-long', focus: [], results: [] };
 
-    const focus = findProjects(q);
+    const named = findProjects(q);
+    const focus = named.length > 0 ? named : projectReferredTo(q, previous);
     // With a project named, "you" usually means "one" ("how do you install
     // Music Manager?"), so only questions without one are rewritten.
-    const query = focus.length > 0 ? q : namePerson(q);
+    let query = q;
+    if (focus.length === 0) query = namePerson(q);
+    // The search model cannot know what "it" is, so it is told.
+    else if (named.length === 0) query = `${focus.map((id) => nameOf.get(id)).join(', ')}: ${q}`;
     const scores = scoreAll(await embedder.embedQuery(query), vectors, index.dimension);
     const inFocus = (i) => focus.includes(index.chunks[i].projectId) || ALWAYS_IN_FOCUS.has(index.chunks[i].projectId);
     let ranking = scores;

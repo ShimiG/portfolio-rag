@@ -1,0 +1,60 @@
+# Asks the deployed answer service every test question and publishes the
+# replies in the run summary. Started by hand only, because each run uses part
+# of the day's free AI allowance. No secrets are used: the service is public.
+
+name: Test the AI answers
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Address of the answer service (https://...workers.dev)
+        required: true
+      model:
+        description: Model to test, without the backup
+        type: choice
+        options: [gemma, glm, gpt-oss]
+        default: gemma
+      only:
+        description: Question ids separated by commas (empty means all)
+        required: false
+
+permissions:
+  contents: read
+
+# One run at a time: runs share the service's limits per minute and per day.
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Restore the embedding model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/models
+          key: models-${{ hashFiles('config.js', 'package-lock.json') }}
+          restore-keys: models-
+
+      - name: Ask the questions
+        env:
+          SERVICE: ${{ inputs.service }}
+          MODEL: ${{ inputs.model }}
+          ONLY: ${{ inputs.only }}
+        run: node eval/run-answers.js --service "$SERVICE" --model "$MODEL" ${ONLY:+--only "$ONLY"}
+
+      - name: Publish the report
+        run: |
+          cat .cache/answers/*.md >> "$GITHUB_STEP_SUMMARY"
+          cat .cache/answers/*.md

@@ -53,6 +53,7 @@ QUERY TIME (visitor's browser)                                      v
 | `npm run serve` | Serves `dist/` on http://localhost:8080 for manual testing. |
 | `npm run check:faq` | Checks every project's `PROJECT_FAQ.md` against the standard. Run after `fetch`. |
 | `npm run eval` | Builds an index from the fetched sources and reports retrieval quality. `--model`, `--chunk`, `--overlap` and `--threshold` override the config; `--sweep` compares settings; `--min-recall 0.8` exits with an error below that recall@5. |
+| `npm run eval:answers -- --service <address> --model gemma` | Asks the deployed answer service all test questions and writes the replies to `.cache/answers/`. Outcomes and citations are checked automatically; whether an answer is true is judged by reading the report. `--only id,id` asks a few. Also available as the "Test the AI answers" workflow. |
 
 ## What goes into the index
 
@@ -291,7 +292,7 @@ One-time setup: in the repository's Settings, Pages, set "Source" to "GitHub Act
 | `src/` | Code that runs in the visitor's browser. |
 | `worker/` | The answer service for version 2, a Cloudflare Worker. |
 | `corpus/` | Documents written for the index that do not live in a project repository. |
-| `eval/` | Retrieval evaluation questions and the eval runner. |
+| `eval/` | Test questions, the retrieval evaluation and the answer test. |
 | `tests/` | Unit tests. |
 | `.github/workflows/` | The build and deploy workflow. |
 | `docs/` | Working notes for this project, such as the list of open FAQ placeholders. |

@@ -18,7 +18,8 @@
     "build:site": "node scripts/build-site.js",
     "serve": "node scripts/serve.js",
     "check:faq": "node scripts/check-faq.js",
-    "eval": "node eval/run-eval.js"
+    "eval": "node eval/run-eval.js",
+    "eval:answers": "node eval/run-answers.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
