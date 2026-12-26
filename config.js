@@ -77,6 +77,15 @@ export const RETRIEVAL = {
 };
 
 /**
+ * Usage statistics (src/stats/). `siteCode` is the part of the GoatCounter
+ * dashboard address before ".goatcounter.com". It is public, not a secret.
+ * Empty means nothing is counted anywhere.
+ */
+export const STATS = {
+  siteCode: 'shimi-g',
+};
+
+/**
  * Paths that never enter the corpus, whatever a project's include list says.
  * Matched against the path inside the source repository.
  */

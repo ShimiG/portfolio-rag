@@ -186,8 +186,8 @@ To add it to a page on shimig.github.io:
 ```
 
 - **Lazy loading.** Visitors who never open the panel download only the small widget modules. On first open, the model (about 33 MB), the ONNX runtime (about 26 MB) and the index load, with a progress message, and the browser caches them.
-- **Self-hosted, no third parties.** transformers.js, the ONNX runtime files and the model files are served from this site, and remote model loading is switched off. In a browser test the page contacted no host other than its own.
-- **Privacy.** Questions never leave the browser. There is no server, no analytics and no tracking.
+- **Self-hosted.** transformers.js, the ONNX runtime files and the model files are served from this site, and remote model loading is switched off. The only other host contacted is GoatCounter, for [usage statistics](#usage-statistics).
+- **Privacy.** Questions never leave the browser. Only the fact that the chat was used is counted, never what was typed.
 - **Honest results.** Each result shows the project, the section, the passage as plain text (never parsed as HTML) and a "Read more" link to the source on GitHub. A visible note says the results are passages from the documentation, not generated answers. Below the threshold the panel says it could not find the answer and links to every project.
 - **Accessibility.** Keyboard usable (the panel opens with focus in the question box, Escape closes it and returns focus to the button), visible focus outlines, live regions for status and results, labelled controls, and a layout that fits a 360-pixel-wide phone.
 - **Limits.** Questions are capped at 300 characters.
@@ -197,8 +197,26 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 ## Privacy
 
 - Questions are embedded and searched on the visitor's device. They are never sent, logged or stored.
-- There are no analytics, cookies or tracking, and the widget loads nothing from third parties.
+- Visits and chat use are counted with GoatCounter, which uses no cookies. See [Usage statistics](#usage-statistics). No code is loaded from third parties.
 - Everything in `vectors.json` is public. Only listed documentation from public repositories is indexed, and the build stops if a document contains a known credential format.
+
+## Usage statistics
+
+`src/stats/page-stats.js` counts visits on every page that loads it, with [GoatCounter](https://www.goatcounter.com). The chat adds events to the same dashboard:
+
+| Event | Counted | Answers |
+| --- | --- | --- |
+| `chat-opened`, `chat-ready` | Once per visit | How many visitors open the chat, and how many wait for the download |
+| `chat-load-failed` | Every time | Whether the chat breaks for visitors |
+| `chat-passages-shown`, `chat-not-found` | Every time | How many questions are asked, and how many find nothing |
+| `chat-source-opened` | Every time | Whether visitors follow the sources |
+
+- **What is sent.** GoatCounter receives the page address, the referring site, the page title and the screen width, and derives browser, device type and country from the request. Event names are fixed in `src/stats/events.js`, and the code accepts nothing else, so a question cannot reach the statistics.
+- **Why GoatCounter.** It is free for a personal site, uses no cookies, comes with a dashboard and accepts custom events. Cloudflare Web Analytics has no custom events, so chat use would be invisible.
+- **Why the script is self-hosted.** A copy in `src/stats/vendor/` cannot be changed by a third party. The cost is updating it by hand.
+- **On and off.** `STATS.siteCode` in `config.js` is the one switch for every page. Empty means nothing is counted.
+- **Your own visits.** Open the page once with `#toggle-goatcounter` at the end of the address to stop counting that browser. Visits to localhost are never counted.
+- **Limits.** Ad blockers hide some visits, so the numbers are a minimum.
 
 ## Version 2 plan: generated answers
 
