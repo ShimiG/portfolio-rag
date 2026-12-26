@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertPublishable, createIndex } from '../scripts/build-index.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { assertPublishable, createIndex, withKeys, writePassages } from '../scripts/build-index.js';
 import { encodeVectors, decodeVectors, INDEX_FORMAT } from '../src/index-format.js';
 import { normalize } from '../src/embedder.js';
 
@@ -65,6 +68,21 @@ test('the index records the model, version and chunking settings', () => {
   }
   assert.ok(!Number.isNaN(Date.parse(index.builtAt)));
   // Build-only fields are not published.
-  assert.deepEqual(Object.keys(index.chunks[0]), ['id', 'projectId', 'projectName', 'type', 'section', 'sourcePath', 'sourceUrl', 'text']);
+  assert.deepEqual(Object.keys(index.chunks[0]), ['id', 'key', 'projectId', 'projectName', 'type', 'section', 'sourcePath', 'sourceUrl', 'text']);
   assert.throws(() => createIndex([c, c], [new Float32Array(3)], model, { maxTokens: 1, overlap: 0 }));
+});
+
+test('each passage gets a file named after its content', async () => {
+  const dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'passages-')), 'passages');
+  const [a, same, edited] = await withKeys([chunk({}), chunk({ id: 'moved' }), chunk({ text: 'New text.' })]);
+  assert.match(a.key, /^[0-9a-f]{16}$/);
+  assert.equal(a.key, same.key);
+  assert.notEqual(a.key, edited.key);
+
+  await writePassages([a], dir);
+  await writePassages([edited], dir); // a rebuild leaves no old files behind
+  assert.deepEqual(await fs.readdir(dir), [`${edited.key}.json`]);
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir, `${edited.key}.json`), 'utf8')), {
+    projectId: 'alpha', projectName: 'Alpha', section: 'S', sourceUrl: 'u', text: 'New text.',
+  });
 });

@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/**', '.cache/**', 'dist/**', 'src/**/vendor/**'] },
+  { ignores: ['**/node_modules/**', '**/.wrangler/**', '.cache/**', 'dist/**', 'src/**/vendor/**'] },
   js.configs.recommended,
   {
     // Build scripts, eval and tests run in Node.
@@ -13,6 +13,11 @@ export default [
     // The retriever and widget run in the visitor's browser.
     files: ['src/**/*.js'],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // The answer service runs on Cloudflare Workers.
+    files: ['worker/src/**/*.js'],
+    languageOptions: { globals: globals.serviceworker },
   },
   {
     rules: {

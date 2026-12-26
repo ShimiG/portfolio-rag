@@ -218,9 +218,28 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 - **Your own visits.** Open the page once with `#toggle-goatcounter` at the end of the address to stop counting that browser. Visits to localhost are never counted.
 - **Limits.** Ad blockers hide some visits, so the numbers are a minimum.
 
+## Answer service (in progress)
+
+`worker/` is a small Cloudflare Worker that will write the answers of version 2. It has no language model yet and the chat does not call it: this step puts the limits, the usage table and the deployment in place first, so later faults are easier to locate.
+
+`POST /ask` takes a question and the keys of up to five passages. It checks the limits, loads the passages from this site, records the outcome and replies with a `status`.
+
+| Decision | Why |
+| --- | --- |
+| The browser sends passage keys, not text | The service only ever works on published documents, so a stranger cannot use it to run prompts on their own text. |
+| One file per passage, `passages/<key>.json` | Reading the whole index would use too much of the 10 ms of processing time the free plan allows. The key is a hash of the content, so it always means exactly one text, and a rebuilt index needs no new deployment of the Worker. |
+| Limits and usage in one Durable Object | It handles requests one at a time, so the daily limit is exact everywhere. It is created by the first deploy, while a D1 database would have to be set up by hand and needs wider deployment permissions. |
+| 250 questions a day, 10 a minute per visitor | Stays inside the free AI allowance and stops one visitor from using it up. Set in `worker/src/limits.js`. |
+
+**Stored per question:** time, outcome, projects named, duration, model and tokens. The question and the IP address are not stored; the address is held in memory for a minute to apply the limit.
+
+**Setup, once:** in the Cloudflare dashboard, go to Workers & Pages, create an application by importing this repository, name it `portfolio-rag`, and set the root directory to `worker`. The deploy command stays `npx wrangler deploy`. Turn off builds for branches other than `main`. Cloudflare then deploys each push to `main`, and no Cloudflare token is stored in GitHub.
+
+**Locally:** `npm ci` and `npm run dev` in `worker/`. `npm run check` there bundles it without deploying.
+
 ## Version 2 plan: generated answers
 
-Not built. Version 1 is shaped so that this is an addition, not a rewrite: the UI calls only `retrieve(question)`, and version 2 adds an `answer(question, chunks)` step after it.
+Not finished. Version 1 is shaped so that this is an addition, not a rewrite: the UI calls only `retrieve(question)`, and version 2 adds an `answer(question, chunks)` step after it.
 
 The browser would send the question and the retrieved chunk ids to one small serverless function, which looks up the text itself, calls a language model and returns an answer with citations. Sending ids instead of text stops a visitor from using the function to run their own prompts on other text.
 
@@ -267,6 +286,7 @@ One-time setup: in the repository's Settings, Pages, set "Source" to "GitHub Act
 | `config.js` | Model, chunking and retrieval settings, the project list, and what is included in or excluded from the corpus. |
 | `scripts/` | Build-time scripts that run in Node and GitHub Actions. |
 | `src/` | Code that runs in the visitor's browser. |
+| `worker/` | The answer service for version 2, a Cloudflare Worker. |
 | `corpus/` | Documents written for the index that do not live in a project repository. |
 | `eval/` | Retrieval evaluation questions and the eval runner. |
 | `tests/` | Unit tests. |

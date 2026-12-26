@@ -16,11 +16,12 @@ import { chunkDocuments, embeddingText } from './chunk.js';
 import { checkPath, findSecrets } from './lib/corpus-filter.js';
 import { createEmbedder } from '../src/embedder.js';
 import { encodeVectors, INDEX_FORMAT } from '../src/index-format.js';
+import { passageKey, passageOf } from '../src/passages.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Fields of each chunk that are published. Build-only fields are dropped. */
-const PUBLISHED_FIELDS = ['id', 'projectId', 'projectName', 'type', 'section', 'sourcePath', 'sourceUrl', 'text'];
+const PUBLISHED_FIELDS = ['id', 'key', 'projectId', 'projectName', 'type', 'section', 'sourcePath', 'sourceUrl', 'text'];
 
 /**
  * Throws if any chunk comes from a path the corpus rules do not allow, or
@@ -47,6 +48,16 @@ export function assertPublishable(chunks, { projects = PROJECTS, portfolio = POR
     const secrets = findSecrets(c.text);
     if (secrets.length > 0) throw new Error(`${where}: looks like it contains a credential (${secrets.join(', ')})`);
   }
+}
+
+/** Adds each chunk's passage key (see src/passages.js). */
+export const withKeys = (chunks) => Promise.all(chunks.map(async (c) => ({ ...c, key: await passageKey(c) })));
+
+/** Writes one file per passage, replacing those of an earlier build. */
+export async function writePassages(chunks, dir) {
+  await fs.rm(dir, { recursive: true, force: true });
+  await fs.mkdir(dir, { recursive: true });
+  await Promise.all(chunks.map((c) => fs.writeFile(path.join(dir, `${c.key}.json`), JSON.stringify(passageOf(c)))));
 }
 
 /**
@@ -96,7 +107,7 @@ export async function buildIndex({
 
   if (fetch) await fetchSources();
   const documents = await normalize();
-  const chunks = chunkDocuments(documents, await loadTokenizer(model), chunking);
+  const chunks = await withKeys(chunkDocuments(documents, await loadTokenizer(model), chunking));
   assertPublishable(chunks);
 
   const embedder = await createEmbedder(pipeline, model);
@@ -106,6 +117,7 @@ export async function buildIndex({
   const json = JSON.stringify(index);
   await fs.mkdir(path.dirname(out), { recursive: true });
   await fs.writeFile(out, json);
+  await writePassages(chunks, path.join(path.dirname(out), 'passages'));
   return { index, bytes: Buffer.byteLength(json), gzipBytes: gzipSync(json).length, out };
 }
 
