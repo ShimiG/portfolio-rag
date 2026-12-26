@@ -13,9 +13,10 @@ Portfolio RAG chatbot is live at https://shimig.github.io/portfolio-rag/ and is 
 Portfolio RAG chatbot uses these services, all without an API key or secret.
 
 - GitHub: shallow git clones of the public project repositories at build time, GitHub Actions to build, and GitHub Pages to host.
+- GoatCounter: counts visits and chat use without cookies. The text of a question is never included.
 - Hugging Face: the build downloads the bge-small-en-v1.5 model files, pinned to one commit. The site then serves its own copy.
 
-In the visitor's browser, Portfolio RAG chatbot loads the widget code, the model, the ONNX runtime and the index from its own site only, with remote model loading switched off. The question is embedded on the visitor's device and is never sent anywhere. Portfolio RAG chatbot does not use a language model to write answers, a database, a server, analytics, cookies or telemetry. It does not connect to or expose any MCP servers.
+In the visitor's browser, Portfolio RAG chatbot loads the widget code, the model, the ONNX runtime and the index from its own site only, with remote model loading switched off. The question is embedded on the visitor's device and is never sent anywhere. Portfolio RAG chatbot does not use a language model to write answers, a database, a server of its own or cookies. It does not connect to or expose any MCP servers.
 
 ## How AI was used in development
 

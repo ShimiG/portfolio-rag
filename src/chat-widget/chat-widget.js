@@ -5,8 +5,9 @@
  * - Nothing is downloaded until the visitor opens the panel. Then the
  *   embedding runtime, the model and the index load from this site only;
  *   remote model loading is switched off.
- * - Questions never leave the browser: there is no server, no analytics and
- *   no tracking.
+ * - Questions never leave the browser. If the page counts visits (see
+ *   src/stats/), the chat also counts events such as "opened", never the
+ *   question.
  * - Results are passages from the documentation, shown as plain text with a
  *   link to the source. Nothing is generated.
  *
@@ -17,6 +18,7 @@
 import { MODEL, RETRIEVAL, PROJECTS, OWNER } from '../../config.js';
 import { createEmbedder } from '../embedder.js';
 import { createRetriever } from '../retriever.js';
+import { countEvent } from '../stats/events.js';
 import { toPlainText, shorten, isSafeLink } from './plain-text.js';
 
 // Every asset is resolved next to this file, so the widget works wherever
@@ -165,7 +167,7 @@ class PortfolioRagChat extends HTMLElement {
     );
     const note = el('p', {
       className: 'note',
-      text: "Results are passages from Shimi's profile and project documentation, not generated answers. Your question stays in your browser.",
+      text: "Results are passages from Shimi's profile and project documentation, not generated answers. Your question stays in your browser; only chat use is counted, without cookies.",
     });
 
     this.form = el('form', { attrs: { role: 'search' } });
@@ -202,6 +204,7 @@ class PortfolioRagChat extends HTMLElement {
     this.panel.hidden = false;
     this.launcher.setAttribute('aria-expanded', 'true');
     this.input.focus();
+    countEvent('opened');
     // Start loading on first open, so visitors who never open it download nothing.
     this.ready ??= this.prepare();
   }
@@ -217,9 +220,11 @@ class PortfolioRagChat extends HTMLElement {
     try {
       const retriever = await loadRetriever((pct) => this.setStatus(`Loading the search model… ${pct}%`));
       this.setStatus('');
+      countEvent('ready');
       return retriever;
     } catch (err) {
       this.ready = null;
+      countEvent('loadFailed');
       this.setStatus(`The search could not start: ${err.message}. Close and reopen to try again.`, true);
       throw err;
     }
@@ -250,6 +255,7 @@ class PortfolioRagChat extends HTMLElement {
   }
 
   showResults(results) {
+    countEvent('passagesShown');
     this.setStatus(`${results.length} passage${results.length === 1 ? '' : 's'} from Shimi's profile and documentation:`);
     const list = el('ol', { className: 'results' });
     for (const { chunk } of results) {
@@ -269,7 +275,9 @@ class PortfolioRagChat extends HTMLElement {
         actions.append(more);
       }
       if (isSafeLink(chunk.sourceUrl)) {
-        actions.append(el('a', { text: 'Read more', attrs: { href: chunk.sourceUrl, target: '_blank', rel: 'noopener' } }));
+        const source = el('a', { text: 'Read more', attrs: { href: chunk.sourceUrl, target: '_blank', rel: 'noopener' } });
+        source.addEventListener('click', () => countEvent('sourceOpened'));
+        actions.append(source);
       }
       item.append(
         el('span', { className: 'project', text: chunk.projectName }),
@@ -283,6 +291,7 @@ class PortfolioRagChat extends HTMLElement {
   }
 
   showNotFound() {
+    countEvent('notFound');
     this.setStatus("I could not find this in Shimi's profile or project documentation. The projects are:");
     const list = el('ul', { className: 'projects' });
     for (const p of PROJECTS) {
