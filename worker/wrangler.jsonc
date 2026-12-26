@@ -1,0 +1,20 @@
+// The answer service on Cloudflare Workers (free plan). See ../README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "portfolio-rag",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Public settings. There are no secrets.
+  "vars": {
+    "ALLOWED_ORIGIN": "https://shimig.github.io",
+    "SITE": "https://shimig.github.io/portfolio-rag/"
+  },
+  // One object holds the limits and the usage table. It is created by the
+  // first deploy, so there is no database to set up by hand.
+  "durable_objects": {
+    "bindings": [{ "name": "USAGE", "class_name": "Usage" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Usage"] }]
+}
