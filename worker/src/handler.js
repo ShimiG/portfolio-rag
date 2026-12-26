@@ -1,15 +1,16 @@
 /**
- * POST /ask  { "question": "...", "passages": ["<key>", ...] }
+ * POST /ask  { "question": "...", "passages": ["<key>", ...], "previous": ["..."] }
  *
  * The browser has already searched, and sends the keys of the best passages.
  * Their text is loaded from the published site, never taken from the request,
  * so the service only ever works on Shimi's own documents.
  *
- * Every reply is JSON with a `status`. The chat shows passages for any status
+ * Every reply is JSON with a `status`; "answer" carries an answer. The chat shows passages for any status
  * other than an answer, so a failure here never leaves a visitor with nothing.
  */
 import { PROJECTS } from '../../config.js';
 import { createProjectMatcher } from '../../src/project-focus.js';
+import { answer } from './answer.js';
 import { readQuestion } from './request.js';
 
 const findProjects = createProjectMatcher(PROJECTS);
@@ -35,10 +36,11 @@ async function loadPassages(keys, site, fetchFn) {
  * @param {{ ALLOWED_ORIGIN: string, SITE: string }} env
  * @param {object} services
  * @param {{ admit: (visitor: string) => Promise<string>, record: (entry: object) => Promise<void> }} services.usage
+ * @param {{ run: Function }} services.ai the Workers AI binding
  * @param {(promise: Promise<unknown>) => void} services.waitUntil keeps work going after the reply
  * @param {typeof fetch} [services.fetchFn]
  */
-export async function handle(request, env, { usage, waitUntil, fetchFn = fetch }) {
+export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fetch }) {
   const started = Date.now();
   const headers = { 'access-control-allow-origin': env.ALLOWED_ORIGIN, vary: 'origin' };
   const reply = (code, body) => Response.json(body, { status: code, headers: { ...headers, 'cache-control': 'no-store' } });
@@ -62,12 +64,19 @@ export async function handle(request, env, { usage, waitUntil, fetchFn = fetch }
   if (decision !== 'ok') return reply(429, { status: decision });
 
   const passages = await loadPassages(input.passages, env.SITE, fetchFn);
-  // Without a model there is no answer yet; the next step adds it here.
-  const outcome = passages.length === 0 ? 'no-passages' : 'no-model';
-  const sources = passages.map(({ key, projectName, section, sourceUrl }) => ({ key, projectName, section, sourceUrl }));
+  const { reply: result, ...cost } = passages.length > 0 ? await answer({ ...input, passages }, ai) : { reply: null };
+  const outcome = result?.outcome ?? (passages.length > 0 ? 'model-failed' : 'no-passages');
 
   // A failed record must not cost the visitor the reply.
-  const entry = { outcome, projects: findProjects(input.question), ms: Date.now() - started };
+  const entry = { outcome, projects: findProjects(input.question), ms: Date.now() - started, ...cost };
+  // The only case in which a question's text is kept (see unansweredDays).
+  if (outcome === 'not-covered') entry.question = input.question;
   waitUntil(usage.record(entry).catch((err) => console.error('usage not recorded', err)));
-  return reply(200, { status: outcome, sources });
+
+  if (!result) return reply(200, { status: outcome });
+  const sources = result.used.map((i) => {
+    const { key, projectName, section, sourceUrl } = passages[i];
+    return { key, projectName, section, sourceUrl };
+  });
+  return reply(200, { status: 'answer', outcome, answer: result.answer, sources });
 }
