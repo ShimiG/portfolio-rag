@@ -30,5 +30,8 @@ export const BACKUP = 'glm';
 
 /** Low, so the same question gets nearly the same answer. */
 export const TEMPERATURE = 0.2;
-/** Per attempt. After two failed attempts the chat shows passages. */
-export const MODEL_TIMEOUT_MS = 10_000;
+/**
+ * Per attempt. In the answer test the slowest usable reply took 4.1 s, and the
+ * rest never came, so waiting longer only delays the backup. After two failed attempts the chat shows passages.
+ */
+export const MODEL_TIMEOUT_MS = 6_000;
