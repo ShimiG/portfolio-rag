@@ -4,7 +4,7 @@
  * 1. Split on Markdown headings, which are the natural topic boundaries.
  * 2. Inside a section that is too long, pack blocks (paragraphs, lists,
  *    tables, code) into chunks up to the token limit. A block that is too long
- *    on its own is split by lines, then sentences, then words.
+ *    on its own is split by list items, then sentences, then lines and words.
  * 3. Consecutive chunks of one section share an overlap of about
  *    CHUNKING.overlap of the limit, so an idea that falls on a boundary
  *    appears whole in at least one chunk.
@@ -129,16 +129,22 @@ function splitBlocks(body) {
 }
 
 /**
- * Breaks a piece of text that is too long into smaller pieces: by lines,
- * then by sentences, then by words. Each piece fits within `fits`.
+ * Breaks a piece of text that is too long into smaller pieces: by list items
+ * and table rows, then by sentences, then by lines, then by words. Lines come
+ * after sentences because documents wrap a sentence over several lines; code
+ * has no sentences, so it goes by lines first. Each piece fits within `fits`.
  * @param {string} text
  * @param {(t: string) => boolean} fits
  * @returns {{ text: string, sep: string }[]} pieces with the separator that precedes them
  */
 function breakDown(text, fits) {
+  const lines = { split: (t) => t.split('\n'), sep: '\n' };
+  const isCode = /^\s*(```|~~~)/.test(text);
   const strategies = [
-    { split: (t) => t.split('\n'), sep: '\n' },
-    { split: (t) => t.split(/(?<=[.!?])\s+/), sep: ' ' },
+    ...(isCode ? [lines] : []),
+    { split: (t) => t.split(/\n(?=[^\S\n]*(?:[-*+]\s|\||\d+\.\s))/), sep: '\n' },
+    { split: (t) => t.split(/(?<=[.!?][)"'*_\]]*)\s+/), sep: ' ' },
+    lines,
     { split: (t) => t.split(/\s+/), sep: ' ' },
   ];
   for (const { split, sep } of strategies) {
@@ -170,7 +176,7 @@ const join = (units) => units.map((u, i) => (i === 0 ? u.text : u.sep + u.text))
  * Half a sentence can say the opposite of the whole one: "rejects the edit if
  * it adds scripts" must never be repeated as just "adds scripts".
  */
-const REPEAT_START = /(?<=[.!?][)"'*_\]]*\s+)\S|(?<=\n)[^\S\n]*(?:[-*+|]|\d+\.)(?=\s)/g;
+const REPEAT_START = /(?<=[.!?][)"'*_\]]*\s+)\S|(?<=\n)[^\S\n]*(?:[-*+]\s|\||\d+\.\s)/g;
 
 /**
  * Picks the end of the finished chunk to repeat at the start of the next one:
