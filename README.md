@@ -239,6 +239,8 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 **Setup, once:** in the Cloudflare dashboard, go to Workers & Pages, create an application by importing this repository, name it `portfolio-rag`, and set the root directory to `worker`. The deploy command stays `npx wrangler deploy`. Turn off builds for branches other than `main`. Cloudflare then deploys each push to `main`, and no Cloudflare token is stored in GitHub.
 
+The "Cloudflare Workers and Pages" GitHub app must have access to this repository (GitHub, Settings, Applications). Without it, Cloudflare may build once and then never hear about later pushes, so the Worker stays on old code. The deploy log shows which code is live: it lists an `AI` binding once the version with the model is deployed.
+
 **Locally:** `npm ci` and `npm run dev` in `worker/`. `npm run check` there bundles it without deploying.
 
 ## Version 2 plan: generated answers
