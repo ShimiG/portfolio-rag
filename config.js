@@ -64,6 +64,10 @@ export const CHUNKING = {
 
 export const RETRIEVAL = {
   topK: 5,
+  // Passages sent to the language model. More than are shown, because the
+  // model can pick the right one out of 8: the eval finds an expected passage
+  // for 95% of the questions in the top 8, against 88% in the top 5.
+  answerK: 8,
   displayK: 3,
   // Calibrated with the eval: midway between the lowest best score of an
   // answerable question (0.674) and the highest of an unanswerable one (0.657).

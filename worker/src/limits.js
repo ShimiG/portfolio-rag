@@ -8,7 +8,7 @@ export const LIMITS = {
   // share an IP address.
   perMinute: 10,
   // Passages the browser may send with a question.
-  maxPassages: 5,
+  maxPassages: 8,
   // Earlier questions sent along, so that a follow-up can be understood.
   maxPrevious: 2,
   // Request body, in bytes. Three questions in any language fit.

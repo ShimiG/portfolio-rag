@@ -1,5 +1,5 @@
-/** Asks the main model, then the backup, for an answer that passes the check. */
-import { MODELS, MAIN, BACKUP, MODEL_TIMEOUT_MS, TEMPERATURE } from './models.js';
+/** Asks the models in turn for an answer that passes the check. */
+import { MODELS, ATTEMPTS, MODEL_TIMEOUT_MS, TEMPERATURE } from './models.js';
 import { buildMessages, readReply } from './prompt.js';
 
 function withTimeout(promise, ms) {
@@ -25,7 +25,7 @@ export async function answer({ question, passages, previous, model }, ai, timeou
   const messages = buildMessages(question, passages, previous);
   let tokensIn = 0;
   let tokensOut = 0;
-  for (const name of model ? [model] : [MAIN, BACKUP]) {
+  for (const name of model ? [model] : ATTEMPTS) {
     const { id, options } = MODELS[name];
     try {
       const result = await withTimeout(ai.run(id, { messages, temperature: TEMPERATURE, ...options }), timeout);

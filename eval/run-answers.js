@@ -80,7 +80,7 @@ function report(rows, model) {
   const good = rows.filter((r) => r.problems.length === 0).length;
   const times = rows.map((r) => r.ms).sort((a, b) => a - b);
   const lines = [
-    `# Answer test: ${model ?? 'main model with backup'}`,
+    `# Answer test: ${model ?? 'live setup, with retry and backup'}`,
     '',
     `${good} of ${rows.length} replies pass the automatic checks. Median time ${times[Math.floor(times.length / 2)]} ms, slowest ${times.at(-1)} ms.`,
   ];
@@ -115,7 +115,7 @@ async function main() {
   const rows = [];
   for (const q of questions) {
     if (rows.length > 0) await sleep(PAUSE_MS);
-    const sent = (await retriever.retrieve(q.question, { previous: q.previous })).results.map((r) => r.chunk);
+    const sent = (await retriever.retrieve(q.question, { k: RETRIEVAL.answerK, previous: q.previous })).results.map((r) => r.chunk);
     const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, model: values.model });
     if (reply.status === 'daily-limit') {
       console.error(`The daily limit was reached after ${rows.length} questions.`);

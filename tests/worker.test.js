@@ -5,7 +5,7 @@ import { createUsageStore } from '../worker/src/usage-store.js';
 import { handle } from '../worker/src/handler.js';
 import { answer } from '../worker/src/answer.js';
 import { buildMessages, readReply } from '../worker/src/prompt.js';
-import { MODELS, MAIN, BACKUP } from '../worker/src/models.js';
+import { MODELS, ATTEMPTS } from '../worker/src/models.js';
 
 /** The part of Cloudflare's SQL interface the store uses, over Node's SQLite. */
 function memorySql() {
@@ -46,7 +46,7 @@ const passage = { projectId: 'music-manager', projectName: 'Music Manager', sect
 const completion = (content, finish_reason = 'stop') => ({ choices: [{ message: { content }, finish_reason }], usage: { prompt_tokens: 100, completion_tokens: 20 } });
 
 /** Sends one request to the handler with stand-ins for the site and the usage object. */
-async function ask(body, { method = 'POST', origin = ORIGIN, path = '/ask', decision = 'ok', site = { [KEY]: passage }, record, replies = ['OUTCOME: answered\nMusic Manager is released [1].'] } = {}) {
+async function ask(body, { method = 'POST', origin = ORIGIN, path = '/ask', decision = 'ok', site = { [KEY]: passage }, fetchFn, record, replies = ['OUTCOME: answered\nMusic Manager is released [1].'] } = {}) {
   const calls = { admitted: [], recorded: [], fetched: [], pending: [], prompts: [] };
   const request = new Request(`https://worker.test${path}`, {
     method,
@@ -67,11 +67,11 @@ async function ask(body, { method = 'POST', origin = ORIGIN, path = '/ask', deci
       },
     },
     waitUntil: (p) => calls.pending.push(p),
-    fetchFn: async (url) => {
+    fetchFn: fetchFn ?? (async (url) => {
       calls.fetched.push(String(url));
       const found = site[/([0-9a-f]+)\.json$/.exec(url)[1]];
       return found ? Response.json(found) : new Response('', { status: 404 });
-    },
+    }),
   });
   await Promise.all(calls.pending);
   const text = await response.text();
@@ -86,7 +86,7 @@ test('answers from the passages on the site and records the question without its
   assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
   const [{ ms, ...entry }] = r.recorded;
   assert.ok(ms >= 0);
-  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], model: MAIN, tokensIn: 100, tokensOut: 20 });
+  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], model: ATTEMPTS[0], tokensIn: 100, tokensOut: 20 });
 });
 
 test('passages from an outdated page are reported, not guessed', async () => {
@@ -94,13 +94,21 @@ test('passages from an outdated page are reported, not guessed', async () => {
   assert.deepEqual([r.code, r.json.status, r.prompts.length], [200, 'no-passages', 0]);
 });
 
-test('the backup model answers when the main one fails or gives an unusable reply', async (t) => {
+test('the model is asked again, then the backup, until a reply is usable', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const r = await ask({ question: 'Hi', passages: [KEY] }, { replies: ['no outcome line', 'OUTCOME: chat\nHello!'] });
-  assert.deepEqual(r.prompts.map((p) => p.id), [MODELS[MAIN].id, MODELS[BACKUP].id]);
+  const r = await ask({ question: 'Hi', passages: [KEY] }, { replies: ['no outcome line', 'OUTCOME: answered\nNo source.', 'OUTCOME: chat\nHello!'] });
+  assert.deepEqual(r.prompts.map((p) => p.id), ATTEMPTS.map((name) => MODELS[name].id));
   assert.equal(r.json.answer, 'Hello!');
-  assert.equal(r.recorded[0].model, BACKUP);
-  assert.equal(r.recorded[0].tokensIn, 200);
+  assert.equal(r.recorded[0].model, ATTEMPTS[2]);
+  assert.equal(r.recorded[0].tokensIn, 300);
+});
+
+test('a passage is loaded again when the site fails for a moment', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  let calls = 0;
+  const fetchFn = async () => (++calls === 1 ? new Response('', { status: 503 }) : Response.json(passage));
+  const r = await ask({ question: 'Is Music Manager deployed?', passages: [KEY] }, { fetchFn });
+  assert.deepEqual([r.json.status, calls], ['answer', 2]);
 });
 
 test('without any usable reply the chat is told to show passages', async (t) => {
@@ -171,7 +179,7 @@ test('bad requests are refused before they count towards a limit', async () => {
   const bad = [
     'not json', 'null', {}, { ...good, question: ' ' }, { ...good, question: 'x'.repeat(301) }, { ...good, question: 5 },
     { ...good, passages: [] }, { ...good, passages: 'x' }, { ...good, passages: ['../config.js'] }, { ...good, passages: [KEY + '/..'] },
-    { ...good, passages: Array(6).fill(KEY) }, { ...good, padding: 'x'.repeat(9000) },
+    { ...good, passages: Array(9).fill(KEY) }, { ...good, padding: 'x'.repeat(9000) },
     { ...good, previous: ['a', 'b', 'c'] }, { ...good, previous: [''] }, { ...good, previous: 'a' }, { ...good, model: 'gpt-5' }, { ...good, model: 'toString' },
   ];
   for (const body of bad) {
