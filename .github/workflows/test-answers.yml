@@ -50,7 +50,7 @@ jobs:
       - name: Ask the questions
         env:
           SERVICE: ${{ inputs.service }}
-          MODEL: ${{ inputs.model == 'live' && '' || inputs.model }}
+          MODEL: ${{ inputs.model != 'live' && inputs.model || '' }}
           ONLY: ${{ inputs.only }}
         run: node eval/run-answers.js --service "$SERVICE" ${MODEL:+--model "$MODEL"} ${ONLY:+--only "$ONLY"}
 

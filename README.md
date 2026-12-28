@@ -237,7 +237,7 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 **Stored per question:** time, outcome, projects named, duration, model and tokens. The text of a question is kept only when the documents do not cover it, to show what is missing. It is stored apart from the rest and deleted after 30 days. The IP address is never stored; it is held in memory for a minute to apply the limit.
 
-**Setup, once:** in the Cloudflare dashboard, go to Workers & Pages, create an application by importing this repository, name it `portfolio-rag`, and set the root directory to `worker`. The deploy command stays `npx wrangler deploy`. Turn off previews (Settings, Build, Branch control, "Enable Preview Builds"): a preview would be a second public address using the same AI allowance. Cloudflare then deploys each push to `main`, and no Cloudflare token is stored in GitHub.
+**Setup, once:** in the Cloudflare dashboard, go to Workers & Pages, create an application by importing this repository, name it `portfolio-rag`, and set the root directory to `worker`. The deploy command stays `npx wrangler deploy`. Cloudflare also builds a preview of each pull request; the empty `previews` block in `wrangler.jsonc` gives it no AI and no allowed origin, so it uses none of the AI allowance and refuses every question. Cloudflare then deploys each push to `main`, and no Cloudflare token is stored in GitHub.
 
 The "Cloudflare Workers and Pages" GitHub app must have access to this repository (GitHub, Settings, Applications). Without it, Cloudflare may build once and then never hear about later pushes, so the Worker stays on old code. The deploy log shows which code is live: it lists an `AI` binding once the version with the model is deployed.
 

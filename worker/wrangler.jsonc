@@ -6,6 +6,11 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  // Cloudflare publishes a preview of every pull request and fails without
+  // this block. It is empty on purpose: a preview gets no AI, no database and
+  // no allowed origin, so it only proves that the Worker deploys, and refuses
+  // every question.
+  "previews": {},
   // Public settings. There are no secrets.
   "vars": {
     "ALLOWED_ORIGIN": "https://shimig.github.io",
