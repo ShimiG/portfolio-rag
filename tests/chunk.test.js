@@ -140,3 +140,20 @@ test('a short lead-in is filled up from the next block rather than left alone', 
   assert.ok(fake.count(`P - S\n\n${chunks[0]}`) > 30 / 4, `first chunk too small: ${chunks[0]}`);
   for (const c of chunks) assert.ok(fake.count(`P - S\n\n${c}`) <= 30);
 });
+
+test('the repeated part never starts in the middle of a sentence', () => {
+  const rule = 'The check rejects the edit if it touches the design or adds scripts or drops a project or links to a private repository.';
+  const body = `${'First words here. '.repeat(6)}${rule} Then a pull request opens.\n\n${'Next block of text. '.repeat(8).trim()}`;
+  const chunks = packSection('P - S', body, fake, { maxTokens: 50, overlap: 0.3 });
+  assert.ok(chunks.length > 1);
+  for (const c of chunks) if (c.includes('drops a project')) assert.ok(c.includes(rule), c);
+  assert.ok(chunks[1].startsWith('Then a pull request opens.'), chunks[1]);
+});
+
+test('a sentence wrapped over several lines is not cut at a line end', () => {
+  const item = (n) => `${n}. The check rejects the edit if it touches the\n   design, adds scripts or drops a project.`;
+  const body = Array.from({ length: 8 }, (_, i) => item(i + 1)).join('\n');
+  const chunks = packSection('P - S', body, fake, { maxTokens: 50, overlap: 0.2 });
+  assert.ok(chunks.length > 1);
+  for (const c of chunks) assert.match(c, /^\d\. The check/);
+});

@@ -68,8 +68,8 @@ Sources are fetched with shallow, sparse git clones of public repositories, so t
 ## Chunking
 
 1. Documents are split on Markdown headings first, because headings are where topics change. Every `PROJECT_FAQ.md` uses the same headings, so their sections give consistent chunk boundaries across projects. The older heading "How AI was used" is mapped to the standard "How AI was used in development".
-2. A section longer than the limit is packed into chunks block by block (paragraphs, lists, tables, code). A block that is too long on its own is split by lines, then sentences, then words.
-3. Consecutive chunks of one section repeat about 20% of the limit, so an idea on a boundary appears whole in at least one chunk. The overlap shrinks when the next block is large, so it never pushes a chunk past the limit.
+2. A section longer than the limit is packed into chunks block by block (paragraphs, lists, tables, code). A block that is too long on its own is split by list items, then sentences, then lines and words.
+3. Consecutive chunks of one section repeat about 20% of the limit, so an idea on a boundary appears whole in at least one chunk. The repeated part starts at a sentence, list item or table row, because half a sentence can say the opposite of the whole one. The overlap shrinks when the next block is large, so it never pushes a chunk past the limit.
 4. Each chunk is embedded with a contextual header, "{Project} - {Section}", so it keeps its context even when the text says "it". For documents such as decision records and eval reports, the document title is part of the section name.
 5. Size is measured in tokens with the embedding model's own tokenizer, on exactly the text that is embedded, including the special tokens the model adds. The limit is `CHUNKING.maxTokens` (400), below the model's 512-token input limit, past which text would be silently cut off.
 
