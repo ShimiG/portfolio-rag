@@ -1,8 +1,8 @@
 # Portfolio RAG chatbot
 
-A retrieval-only chatbot for Shimi's portfolio site. A visitor asks a question about Shimi or one of the projects, and the page shows the most relevant passages from Shimi's profile and the project documentation, each with the project name, the section and a link to the source. It does not generate answers.
+A chatbot for Shimi's portfolio site. A visitor asks a question about Shimi or one of the projects. The browser searches Shimi's profile and the project documentation, and an AI model writes a short answer from the best passages, with links to the sources. When the model has no answer to give, the chat shows the passages themselves.
 
-Status: live at https://shimig.github.io/portfolio-rag/ and on the [portfolio page](https://shimig.github.io/portfolio-html/). Version 1 is retrieval-only; version 2, which would add generated answers, is [designed but not built](#version-2-plan-generated-answers).
+Status: live at https://shimig.github.io/portfolio-rag/ and on the [portfolio page](https://shimig.github.io/portfolio-html/).
 
 ## Architecture
 
@@ -21,15 +21,20 @@ BUILD TIME (GitHub Actions)
 QUERY TIME (visitor's browser)                                      v
                                               widget, model, runtime, vectors.json
                                                                     |
-  question -> embed -> cosine similarity -> project focus -> top 5 -+-> show 3
-              same     with every chunk     and duplicates   above the   passages
-              model                         collapsed        threshold   and links
+  question -> embed -> cosine similarity -> project focus -> top 8 passages
+              same     with every chunk     and duplicates       |
+              model                         collapsed            | question and passage keys
+                                                                 v
+ANSWER (Cloudflare Worker, worker/)         limits -> load passages -> AI model -> check sources
+                                                                 |
+                       short answer with links to its sources  <-+
+                       (no usable answer: the browser shows its top 3 passages)
 ```
 
 | Decision | Why | Rejected alternative |
 | --- | --- | --- |
-| Show passages, generate nothing | It cannot make up facts, and needs no API key or server. | Generated answers. Left for version 2, because they need a server to hold the key. |
-| Static files only | GitHub Pages is free, has nothing to keep running, and the question never has to leave the browser. | A hosted search API. It would cost money and see every question. |
+| Search in the browser, write the answer on a server | The search is free, tested and works without the server. A language model good enough for this is too big for a visitor's browser. | Everything on a server. It would stop working when the free allowance is used up. |
+| Fall back to passages | The chat stays useful when the model is slow, wrong about its sources or out of free allowance. | An error message. |
 | Compare the question with every chunk | At a few hundred chunks this takes milliseconds and is exact. | A vector database or approximate index (sqlite-vec, HNSW). Worth revisiting past roughly 10,000 chunks. |
 | One embedding model on both sides | Vectors from different models cannot be compared. | A stronger hosted model for the documents. The browser could not embed questions with it. |
 | Settings chosen with an eval | Model, chunk size, overlap and threshold are measured, not guessed. See [Evaluation](#evaluation). | Common defaults. |
@@ -167,9 +172,9 @@ Six questions still miss: whether Is It Real? is deployed, whether it sends imag
 2. Refuses to start if `vectors.json` was built with a different model, version, dimension, pooling or query prefix than the configured model. Mismatched vectors give meaningless scores and no error, so this fails loudly instead.
 3. If the question names no project, "you" and "your" are replaced by Shimi's name (`src/person.js`), because the model cannot know who "you" is.
    Then it embeds the question and scores it against every chunk (brute force; see `src/similarity.js`).
-4. **Project focus**: if the question names a project, by name or alias ("Music Manager", "youtube-music"), only that project's chunks and the general chunks are kept. Questions that name no project, such as "does it use MCP?", search everything, and every result shows its project name.
+4. **Project focus**: if the question names a project, by name or alias ("Music Manager", "youtube-music"), only that project's chunks and the general chunks are kept. A follow-up such as "does it use MCP?" keeps the project of the visitor's earlier questions. Other questions that name no project search everything.
 5. Collapses near-duplicates: neighbouring chunks of one section share their overlap, so only the better one is kept.
-6. Returns the top 5. If the best score is below the threshold, the status is `not-found` and the UI shows an honest "not found" message instead of the passages.
+6. Returns the best passages: 8 for the AI model, or 5 without it. If the best score is below the threshold, the status is `not-found`. The AI model still sees those passages, because it can tell an unusual question from one nothing answers; without an AI answer the UI shows an honest "not found" message.
 
 Project focus was compared with the eval: filtering, boosting named-project chunks by 0.05, and no focus all reach recall@5 88% (MRR 0.682, 0.681 and 0.679). Filtering was kept because it guarantees that a question about one project never shows another project's facts, and the eval shows it costs nothing. Collapsing duplicates raised recall@5 from 85% to 88%, because it frees result slots.
 
@@ -187,9 +192,10 @@ To add it to a page on shimig.github.io:
 ```
 
 - **Lazy loading.** Visitors who never open the panel download only the small widget modules. On first open, the model (about 33 MB), the ONNX runtime (about 26 MB) and the index load, with a progress message, and the browser caches them.
-- **Self-hosted.** transformers.js, the ONNX runtime files and the model files are served from this site, and remote model loading is switched off. The only other host contacted is GoatCounter, for [usage statistics](#usage-statistics).
-- **Privacy.** Questions never leave the browser. Only the fact that the chat was used is counted, never what was typed.
-- **Honest results.** Each result shows the project, the section, the passage as plain text (never parsed as HTML) and a "Read more" link to the source on GitHub. A visible note says the results are passages from the documentation, not generated answers. Below the threshold the panel says it could not find the answer and links to every project.
+- **Self-hosted.** transformers.js, the ONNX runtime files and the model files are served from this site, and remote model loading is switched off. The only other hosts contacted are the [answer service](#answer-service) and GoatCounter, for [usage statistics](#usage-statistics).
+- **Answers.** An answer is plain text (never parsed as HTML) with numbered links to its sources, and asks whether it was helpful. The last two questions are sent along, so follow-ups work. A visible note says that AI writes the answers, that they can be wrong, and what happens to a question.
+- **Fallback.** When the service gives no usable answer, the panel says so and shows the three closest passages, each with a link to the source. Below the threshold it says it could not find the answer and links to every project.
+- **One switch.** `ANSWERS.service` in `config.js` is the address of the answer service. Empty turns the AI off: the chat shows passages only, and questions stay in the browser.
 - **Accessibility.** Keyboard usable (the panel opens with focus in the question box, Escape closes it and returns focus to the button), visible focus outlines, live regions for status and results, labelled controls, and a layout that fits a 360-pixel-wide phone.
 - **Limits.** Questions are capped at 300 characters.
 
@@ -197,7 +203,8 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 ## Privacy
 
-- Questions are embedded and searched on the visitor's device. They are never sent, logged or stored.
+- The search runs on the visitor's device. The question, the visitor's last two questions and the keys of the passages found are then sent to the answer service on Cloudflare, which passes them to the AI model. Cloudflare does not use them for training.
+- The text of a question is stored only when the documents do not cover it, and is deleted after 30 days. The IP address is never stored. See [Answer service](#answer-service).
 - Visits and chat use are counted with GoatCounter, which uses no cookies. See [Usage statistics](#usage-statistics). No code is loaded from third parties.
 - Everything in `vectors.json` is public. Only listed documentation from public repositories is indexed, and the build stops if a document contains a known credential format.
 
@@ -209,7 +216,9 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 | --- | --- | --- |
 | `chat-opened`, `chat-ready` | Once per visit | How many visitors open the chat, and how many wait for the download |
 | `chat-load-failed` | Every time | Whether the chat breaks for visitors |
-| `chat-passages-shown`, `chat-not-found` | Every time | How many questions are asked, and how many find nothing |
+| `chat-answer-shown`, `chat-fallback-shown` | Every time | How many questions get an AI answer, and how many do not |
+| `chat-passages-shown`, `chat-not-found` | Every time | What was shown without an AI answer: passages, or nothing found |
+| `chat-answer-helpful`, `chat-answer-not-helpful` | Every time | Whether visitors find the answers useful |
 | `chat-source-opened` | Every time | Whether visitors follow the sources |
 
 - **What is sent.** GoatCounter receives the page address, the referring site, the page title and the screen width, and derives browser, device type and country from the request. Event names are fixed in `src/stats/events.js`, and the code accepts nothing else, so a question cannot reach the statistics.
@@ -219,9 +228,9 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 - **Your own visits.** Open the page once with `#toggle-goatcounter` at the end of the address to stop counting that browser. Visits to localhost are never counted.
 - **Limits.** Ad blockers hide some visits, so the numbers are a minimum.
 
-## Answer service (in progress)
+## Answer service
 
-`worker/` is a small Cloudflare Worker that will write the answers of version 2. The chat does not call it yet: the answers are tested on the service's own address first.
+`worker/` is a small Cloudflare Worker that writes the answers.
 
 `POST /ask` takes a question and the keys of up to eight passages. It checks the limits, loads the passages from this site, asks the language model for a short answer from them, checks its sources, records the outcome and replies with a `status`. Up to two earlier questions can be sent along, so a follow-up such as "and does it use MCP?" is understood.
 
@@ -242,24 +251,6 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 The "Cloudflare Workers and Pages" GitHub app must have access to this repository (GitHub, Settings, Applications). Without it, Cloudflare may build once and then never hear about later pushes, so the Worker stays on old code. The deploy log shows which code is live: it lists an `AI` binding once the version with the model is deployed.
 
 **Locally:** `npm ci` and `npm run dev` in `worker/`. `npm run check` there bundles it without deploying.
-
-## Version 2 plan: generated answers
-
-Not finished. Version 1 is shaped so that this is an addition, not a rewrite: the UI calls only `retrieve(question)`, and version 2 adds an `answer(question, chunks)` step after it.
-
-The browser would send the question and the retrieved chunk ids to one small serverless function, which looks up the text itself, calls a language model and returns an answer with citations. Sending ids instead of text stops a visitor from using the function to run their own prompts on other text.
-
-| Requirement | Reason |
-| --- | --- |
-| API key only in the function's secret store | Anything in the browser is public. |
-| Answers grounded strictly in the retrieved chunks, with citations | The reader can check every claim against its source. |
-| No model call when retrieval finds nothing; reply "This is not covered in Shimi's materials" | Avoids invented answers, and costs nothing. |
-| CORS limited to `https://shimig.github.io` | Keeps other sites from using it in a browser. CORS does not stop scripts, so the limits below are still needed. |
-| Rate limit per visitor, and a hard monthly spending cap | A public endpoint will be abused sooner or later; the cap bounds the damage. |
-| Maximum question length and maximum response tokens | Bounds the cost of each call. |
-| Privacy note updated in the panel | Questions would leave the browser, which today's note says they do not. |
-
-If the function is down or over its limit, the panel falls back to showing passages, as it does now.
 
 ## PROJECT_FAQ.md files
 
@@ -292,7 +283,7 @@ One-time setup: in the repository's Settings, Pages, set "Source" to "GitHub Act
 | `config.js` | Model, chunking and retrieval settings, the project list, and what is included in or excluded from the corpus. |
 | `scripts/` | Build-time scripts that run in Node and GitHub Actions. |
 | `src/` | Code that runs in the visitor's browser. |
-| `worker/` | The answer service for version 2, a Cloudflare Worker. |
+| `worker/` | The answer service, a Cloudflare Worker. |
 | `corpus/` | Documents written for the index that do not live in a project repository. |
 | `eval/` | Test questions, the retrieval evaluation and the answer test. |
 | `tests/` | Unit tests. |

@@ -14,6 +14,10 @@ export const EVENTS = {
   loadFailed: { path: 'chat-load-failed', title: 'Chat could not load', everyTime: true },
   passagesShown: { path: 'chat-passages-shown', title: 'Question: passages shown', everyTime: true },
   notFound: { path: 'chat-not-found', title: 'Question: nothing found', everyTime: true },
+  answerShown: { path: 'chat-answer-shown', title: 'Question: AI answer shown', everyTime: true },
+  fallbackShown: { path: 'chat-fallback-shown', title: 'Question: no AI answer, passages shown instead', everyTime: true },
+  helpful: { path: 'chat-answer-helpful', title: 'Answer marked helpful', everyTime: true },
+  notHelpful: { path: 'chat-answer-not-helpful', title: 'Answer marked not helpful', everyTime: true },
   sourceOpened: { path: 'chat-source-opened', title: 'Source link opened', everyTime: true },
 };
 

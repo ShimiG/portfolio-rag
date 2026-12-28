@@ -81,6 +81,15 @@ export const RETRIEVAL = {
 };
 
 /**
+ * AI answers. `service` is the address of the answer service (worker/). It is
+ * public, not a secret. Empty turns the AI off: the chat then shows passages,
+ * and questions stay in the browser.
+ */
+export const ANSWERS = {
+  service: 'https://portfolio-rag.shimig998.workers.dev',
+};
+
+/**
  * Usage statistics (src/stats/). `siteCode` is the part of the GoatCounter
  * dashboard address before ".goatcounter.com". It is public, not a secret.
  * Empty means nothing is counted anywhere.

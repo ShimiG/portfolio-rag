@@ -1,30 +1,50 @@
 /**
- * <portfolio-rag-chat>: a self-contained search box over Shimi's
- * profile and project documentation, as a web component with no framework.
+ * <portfolio-rag-chat>: a self-contained chat about Shimi and the projects,
+ * as a web component with no framework.
  *
  * - Nothing is downloaded until the visitor opens the panel. Then the
  *   embedding runtime, the model and the index load from this site only;
  *   remote model loading is switched off.
- * - Questions never leave the browser. If the page counts visits (see
- *   src/stats/), the chat also counts events such as "opened", never the
- *   question.
- * - Results are passages from the documentation, shown as plain text with a
- *   link to the source. Nothing is generated.
+ * - The search runs in the browser. The question and the keys of the best
+ *   passages then go to the answer service (ANSWERS in config.js), which
+ *   writes a short answer with links to its sources.
+ * - Without an answer, or with the service switched off, the chat shows the
+ *   passages themselves.
+ * - If the page counts visits (see src/stats/), the chat also counts events
+ *   such as "opened", never the question.
+ * - Answers and passages are inserted as plain text, never as HTML.
  *
  * Usage on any page of the same site:
  *   <script type="module" src="https://shimig.github.io/portfolio-rag/src/chat-widget/chat-widget.js"></script>
  *   <portfolio-rag-chat></portfolio-rag-chat>
  */
-import { MODEL, RETRIEVAL, PROJECTS, OWNER } from '../../config.js';
+import { MODEL, RETRIEVAL, PROJECTS, OWNER, ANSWERS } from '../../config.js';
 import { createEmbedder } from '../embedder.js';
 import { createRetriever } from '../retriever.js';
 import { countEvent } from '../stats/events.js';
+import { askService, answerParts } from './answer-client.js';
 import { toPlainText, shorten, isSafeLink } from './plain-text.js';
 
 // Every asset is resolved next to this file, so the widget works wherever
 // the page that includes it lives on the site.
 const ASSET_ROOT = new URL('../../', import.meta.url);
 const PREVIEW_CHARS = 520;
+/** Earlier questions used to understand a follow-up; the service takes no more. */
+const MAX_PREVIOUS = 2;
+/** After this long the visitor is told that the answer is still coming. */
+const SLOW_MS = 5000;
+
+const NOTES = {
+  ai: "AI writes these answers from Shimi's documents and can be wrong, so check the sources. Questions are sent to Cloudflare; the ones the documents do not cover are kept for 30 days, so please leave out personal details.",
+  passages: "Results are passages from Shimi's profile and project documentation, not generated answers. Your question stays in your browser; only chat use is counted, without cookies.",
+};
+
+/** Why passages are shown instead of an answer, by the service's status. */
+const FALLBACK = {
+  'visitor-limit': 'That was a lot of questions in a minute, so here are the closest passages instead of an answer:',
+  'daily-limit': 'The AI has reached its limit for today, so here are the closest passages instead of an answer:',
+  default: 'The AI could not answer just now, so here are the closest passages instead:',
+};
 
 const STYLE = `
 :host {
@@ -70,9 +90,9 @@ header { display: flex; align-items: start; justify-content: space-between; gap:
 h2 { margin: 0; font-family: var(--f-display); font-size: 1.25rem; line-height: 1.2; letter-spacing: -0.01em; }
 .close { border: 0; background: none; padding: 0.25rem 0.5rem; cursor: pointer; font-size: 1.25rem; line-height: 1; color: var(--c-muted); border-radius: 6px; }
 .close:hover { color: var(--c-fg); }
-.note { margin: 0 1rem; font-size: 0.8125rem; color: var(--c-muted); }
+.note { margin: 0; padding: 0 1rem 0.75rem; border-bottom: 1px solid var(--c-line); font-size: 0.8125rem; color: var(--c-muted); }
 
-form { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--c-line); }
+form { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; border-top: 1px solid var(--c-line); }
 label.visually-hidden, .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 input[type="search"] {
   flex: 1; min-width: 0; padding: 0.625rem 0.75rem;
@@ -81,7 +101,21 @@ input[type="search"] {
 .ask { border: 0; border-radius: 8px; padding: 0.625rem 1rem; background: var(--c-accent); color: var(--c-accent-fg); font-weight: 600; cursor: pointer; }
 .ask:disabled { opacity: 0.6; cursor: progress; }
 
-.body { overflow-y: auto; padding: 0.75rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.75rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.log { display: flex; flex-direction: column; gap: 1.25rem; }
+.log:empty { display: none; }
+.exchange { display: flex; flex-direction: column; gap: 0.625rem; }
+.question { align-self: end; max-width: 85%; margin: 0; padding: 0.5rem 0.75rem; border-radius: 12px 12px 2px 12px; background: var(--c-bg); border: 1px solid var(--c-line); overflow-wrap: anywhere; }
+.answer { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.cite { display: inline-block; min-width: 1.25rem; margin-left: 0.2rem; padding: 0 0.25rem; border: 1px solid var(--c-line); border-radius: 5px; font-family: var(--f-mono); font-size: 0.75rem; line-height: 1.25rem; text-align: center; text-decoration: none; }
+.cite:hover { border-color: var(--c-accent); }
+.sources { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem; }
+.sources li { display: flex; gap: 0.5rem; }
+.sources .number { font-family: var(--f-mono); color: var(--c-muted); }
+.label { margin: 0; font-size: 0.8125rem; color: var(--c-muted); }
+.feedback { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-size: 0.8125rem; color: var(--c-muted); }
+.feedback button { border: 1px solid var(--c-line); border-radius: 6px; background: none; padding: 0.25rem 0.625rem; cursor: pointer; }
+.feedback button:hover { border-color: var(--c-accent); }
 .status { margin: 0; font-size: 0.9375rem; color: var(--c-muted); }
 .status:empty { display: none; }
 .status.error { color: var(--signal, #A85F00); }
@@ -165,10 +199,7 @@ class PortfolioRagChat extends HTMLElement {
       el('h2', { text: "Ask about Shimi and the projects", attrs: { id: 'rag-title' } }),
       el('button', { className: 'close', text: '×', attrs: { type: 'button', 'aria-label': 'Close' } }),
     );
-    const note = el('p', {
-      className: 'note',
-      text: "Results are passages from Shimi's profile and project documentation, not generated answers. Your question stays in your browser; only chat use is counted, without cookies.",
-    });
+    const note = el('p', { className: 'note', text: ANSWERS.service ? NOTES.ai : NOTES.passages });
 
     this.form = el('form', { attrs: { role: 'search' } });
     const label = el('label', { className: 'visually-hidden', text: 'Your question', attrs: { for: 'rag-q' } });
@@ -183,10 +214,12 @@ class PortfolioRagChat extends HTMLElement {
 
     const body = el('div', { className: 'body' });
     this.status = el('p', { className: 'status', attrs: { role: 'status', 'aria-live': 'polite' } });
-    this.results = el('div', { attrs: { 'aria-live': 'polite' } });
-    body.append(this.status, this.results);
+    this.log = el('div', { className: 'log', attrs: { role: 'log' } });
+    body.append(this.log, this.status);
+    /** The visitor's earlier questions, oldest first. */
+    this.previous = [];
 
-    this.panel.append(header, note, this.form, body);
+    this.panel.append(header, note, body, this.form);
     root.append(style, this.launcher, this.panel);
 
     this.launcher.addEventListener('click', () => (this.panel.hidden ? this.open() : this.close()));
@@ -236,29 +269,107 @@ class PortfolioRagChat extends HTMLElement {
   }
 
   async ask(question) {
-    this.results.replaceChildren();
+    if (question.trim() === '') return;
     this.askButton.disabled = true;
+    let slow;
     try {
       const retriever = await (this.ready ??= this.prepare());
       this.setStatus('Searching…');
-      const { status, results } = await retriever.retrieve(question);
-      if (status === 'empty') this.setStatus('Type a question first.');
-      else if (status === 'too-long') this.setStatus(`Please keep the question under ${RETRIEVAL.maxQuestionLength} characters.`);
-      else if (status === 'not-found') this.showNotFound();
-      else this.showResults(results.slice(0, RETRIEVAL.displayK));
+      const { status, results } = await retriever.retrieve(question, {
+        k: ANSWERS.service ? RETRIEVAL.answerK : RETRIEVAL.topK,
+        previous: this.previous,
+      });
+      if (status === 'too-long') {
+        this.setStatus(`Please keep the question under ${RETRIEVAL.maxQuestionLength} characters.`);
+        return;
+      }
+
+      // The model also sees questions with a low score: it can tell a greeting
+      // or an unusual question from one the documents do not cover.
+      let reply = null;
+      if (ANSWERS.service) {
+        this.setStatus('Writing an answer…');
+        slow = setTimeout(() => this.setStatus('Still working on it…'), SLOW_MS);
+        reply = await askService(ANSWERS.service, { question, chunks: results.map((r) => r.chunk), previous: this.previous });
+      }
+      const nodes = reply?.status === 'answer' ? this.answerNodes(reply) : this.passageNodes(status, results, reply?.status);
+      this.addExchange(question, nodes);
+      this.previous = [...this.previous, question].slice(-MAX_PREVIOUS);
+      this.input.value = '';
+      this.setStatus('');
     } catch (err) {
       // A failed load already shows its own message; anything else is shown here.
       if (!this.status.classList.contains('error')) this.setStatus(`The search failed: ${err.message}`, true);
     } finally {
+      clearTimeout(slow);
       this.askButton.disabled = false;
     }
   }
 
-  showResults(results) {
+  addExchange(question, nodes) {
+    const exchange = el('div', { className: 'exchange' });
+    exchange.append(el('p', { className: 'question', text: question }), ...nodes);
+    this.log.append(exchange);
+    exchange.scrollIntoView({ block: 'start' });
+  }
+
+  /** A link to a source, counted when opened. */
+  sourceLink(url, options) {
+    const link = el('a', { ...options, attrs: { ...options.attrs, href: url, target: '_blank', rel: 'noopener' } });
+    link.addEventListener('click', () => countEvent('sourceOpened'));
+    return link;
+  }
+
+  answerNodes({ answer, sources }) {
+    countEvent('answerShown');
+    const text = el('p', { className: 'answer' });
+    for (const part of answerParts(answer, sources.length)) {
+      if (part.text) text.append(part.text);
+      else if (part.link) text.append(el('a', { text: part.link.replace(/^https:\/\/www\.|\/$/g, ''), attrs: { href: part.link, target: '_blank', rel: 'noopener' } }));
+      else {
+        const { projectName, section, sourceUrl } = sources[part.source - 1];
+        if (isSafeLink(sourceUrl)) {
+          text.append(this.sourceLink(sourceUrl, { className: 'cite', text: String(part.source), attrs: { 'aria-label': `Source ${part.source}: ${projectName}, ${section}` } }));
+        }
+      }
+    }
+    if (sources.length === 0) return [text];
+
+    const list = el('ol', { className: 'sources' });
+    sources.forEach(({ projectName, section, sourceUrl }, i) => {
+      const item = el('li');
+      const name = `${projectName}: ${section}`;
+      item.append(el('span', { className: 'number', text: String(i + 1) }), isSafeLink(sourceUrl) ? this.sourceLink(sourceUrl, { text: name }) : el('span', { text: name }));
+      list.append(item);
+    });
+    return [text, el('p', { className: 'label', text: 'Sources' }), list, this.feedbackNode()];
+  }
+
+  feedbackNode() {
+    const box = el('div', { className: 'feedback', attrs: { role: 'group', 'aria-label': 'Was this helpful?' } });
+    box.append(el('span', { text: 'Was this helpful?' }));
+    for (const [event, icon, label] of [['helpful', '👍', 'Yes'], ['notHelpful', '👎', 'No']]) {
+      const button = el('button', { text: `${icon} ${label}`, attrs: { type: 'button' } });
+      button.addEventListener('click', () => {
+        countEvent(event);
+        const thanks = el('span', { text: 'Thank you.', attrs: { tabindex: '-1' } });
+        box.replaceChildren(thanks);
+        thanks.focus(); // the button that had the focus is gone
+      });
+      box.append(button);
+    }
+    return box;
+  }
+
+  /** @param {string} [failure] the service's status when it gave no answer */
+  passageNodes(status, results, failure) {
+    if (failure) countEvent('fallbackShown');
+    if (status === 'not-found') return this.notFoundNodes();
     countEvent('passagesShown');
-    this.setStatus(`${results.length} passage${results.length === 1 ? '' : 's'} from Shimi's profile and documentation:`);
+    const shown = results.slice(0, RETRIEVAL.displayK);
+    const intro = failure ? FALLBACK[failure] ?? FALLBACK.default : `${shown.length} passage${shown.length === 1 ? '' : 's'} from Shimi's profile and documentation:`;
     const list = el('ol', { className: 'results' });
-    for (const { chunk } of results) {
+    for (const { chunk } of shown) {
       const item = el('li', { className: 'result' });
       const full = toPlainText(chunk.text);
       const preview = shorten(full, PREVIEW_CHARS);
@@ -274,11 +385,7 @@ class PortfolioRagChat extends HTMLElement {
         });
         actions.append(more);
       }
-      if (isSafeLink(chunk.sourceUrl)) {
-        const source = el('a', { text: 'Read more', attrs: { href: chunk.sourceUrl, target: '_blank', rel: 'noopener' } });
-        source.addEventListener('click', () => countEvent('sourceOpened'));
-        actions.append(source);
-      }
+      if (isSafeLink(chunk.sourceUrl)) actions.append(this.sourceLink(chunk.sourceUrl, { text: 'Read more' }));
       item.append(
         el('span', { className: 'project', text: chunk.projectName }),
         el('h3', { className: 'section', text: chunk.section }),
@@ -287,19 +394,18 @@ class PortfolioRagChat extends HTMLElement {
       );
       list.append(item);
     }
-    this.results.replaceChildren(list);
+    return [el('p', { className: 'label', text: intro }), list];
   }
 
-  showNotFound() {
+  notFoundNodes() {
     countEvent('notFound');
-    this.setStatus("I could not find this in Shimi's profile or project documentation. The projects are:");
     const list = el('ul', { className: 'projects' });
     for (const p of PROJECTS) {
       const li = el('li');
       li.append(el('a', { text: p.name, attrs: { href: `https://github.com/${OWNER}/${p.repo ?? 'portfolio-rag'}`, target: '_blank', rel: 'noopener' } }));
       list.append(li);
     }
-    this.results.replaceChildren(list);
+    return [el('p', { className: 'label', text: "I could not find this in Shimi's profile or project documentation. The projects are:" }), list];
   }
 }
 
