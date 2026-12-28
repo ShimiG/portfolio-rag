@@ -11,10 +11,10 @@ on:
         description: Address of the answer service (https://...workers.dev)
         required: true
       model:
-        description: Model to test, without the backup
+        description: The live setup, or one model without retry and backup
         type: choice
-        options: [gemma, glm, gpt-oss]
-        default: gemma
+        options: [live, gemma, glm, gpt-oss]
+        default: live
       only:
         description: Question ids separated by commas (empty means all)
         required: false
@@ -50,9 +50,9 @@ jobs:
       - name: Ask the questions
         env:
           SERVICE: ${{ inputs.service }}
-          MODEL: ${{ inputs.model }}
+          MODEL: ${{ inputs.model == 'live' && '' || inputs.model }}
           ONLY: ${{ inputs.only }}
-        run: node eval/run-answers.js --service "$SERVICE" --model "$MODEL" ${ONLY:+--only "$ONLY"}
+        run: node eval/run-answers.js --service "$SERVICE" ${MODEL:+--model "$MODEL"} ${ONLY:+--only "$ONLY"}
 
       - name: Publish the report
         run: |

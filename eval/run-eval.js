@@ -30,7 +30,7 @@ import { createRetriever } from '../src/retriever.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MRR_DEPTH = 10;
-const KS = [1, 3, 5];
+const KS = [1, 3, 5, RETRIEVAL.answerK];
 
 /**
  * True when a chunk matches one expected target. Every field the target
@@ -137,7 +137,7 @@ const pct = (x) => `${(x * 100).toFixed(0)}%`;
 function printReport(label, { results, chunks }, threshold, questions) {
   const s = summarize(results, threshold);
   console.log(`\n${label}: ${chunks} chunks`);
-  console.log(`  recall@1 ${pct(s.recall[1])}  recall@3 ${pct(s.recall[3])}  recall@5 ${pct(s.recall[5])}  MRR ${s.mrr.toFixed(3)}  (${s.answerable} answerable questions)`);
+  console.log(`  recall@1 ${pct(s.recall[1])}  recall@3 ${pct(s.recall[3])}  recall@5 ${pct(s.recall[5])}  recall@${RETRIEVAL.answerK} ${pct(s.recall[RETRIEVAL.answerK])}  MRR ${s.mrr.toFixed(3)}  (${s.answerable} answerable questions)`);
   console.log(`  threshold ${threshold}: ${s.falseNotFound.length} false "not found", ${s.falseMatch.length} false matches (of ${s.negatives} unanswerable)`);
   const best = bestThreshold(results);
   console.log(`  best threshold for this setting: ${best.threshold} (${best.errors} wrong calls)`);

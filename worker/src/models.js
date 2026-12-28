@@ -1,5 +1,5 @@
 /**
- * The language models the service may use. To change the model, change MAIN;
+ * The language models the service may use. To change the model, change ATTEMPTS;
  * nothing else in the service or the chat depends on which one it is.
  *
  * All three run on Cloudflare Workers AI and fit the free allowance of 10,000
@@ -24,14 +24,15 @@ export const MODELS = {
   },
 };
 
-export const MAIN = 'gemma';
-/** Used when the main model fails or is retired. */
-export const BACKUP = 'glm';
+/**
+ * Models to ask, in order, until one gives a usable answer. Gemma comes twice:
+ * in the answer test about 1 in 20 of its replies never came, for different
+ * questions in each run, so asking again usually works. GLM is the last
+ * resort, because it stated more things the documents do not say.
+ */
+export const ATTEMPTS = ['gemma', 'gemma', 'glm'];
 
 /** Low, so the same question gets nearly the same answer. */
 export const TEMPERATURE = 0.2;
-/**
- * Per attempt. In the answer test the slowest usable reply took 4.1 s, and the
- * rest never came, so waiting longer only delays the backup. After two failed attempts the chat shows passages.
- */
-export const MODEL_TIMEOUT_MS = 6_000;
+/** Per attempt. The slowest usable reply in the answer test took 4.1 s. */
+export const MODEL_TIMEOUT_MS = 5_000;

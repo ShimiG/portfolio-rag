@@ -20,12 +20,17 @@ const PASSAGE_TIMEOUT_MS = 3000;
 async function loadPassages(keys, site, fetchFn) {
   const loaded = await Promise.all(
     keys.map(async (key) => {
-      try {
-        const res = await fetchFn(new URL(`passages/${key}.json`, site), { signal: AbortSignal.timeout(PASSAGE_TIMEOUT_MS) });
-        return res.ok ? { key, ...(await res.json()) } : null;
-      } catch {
-        return null;
+      // Twice, because the site sometimes fails for a moment.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetchFn(new URL(`passages/${key}.json`, site), { signal: AbortSignal.timeout(PASSAGE_TIMEOUT_MS) });
+          if (res.ok) return { key, ...(await res.json()) };
+          console.warn(`passage ${key}: ${res.status}`);
+        } catch (err) {
+          console.warn(`passage ${key}: ${err.message}`);
+        }
       }
+      return null;
     }),
   );
   return loaded.filter(Boolean);
