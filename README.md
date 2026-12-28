@@ -296,5 +296,5 @@ One-time setup: in the repository's Settings, Pages, set "Source" to "GitHub Act
 | `corpus/` | Documents written for the index that do not live in a project repository. |
 | `eval/` | Test questions, the retrieval evaluation and the answer test. |
 | `tests/` | Unit tests. |
-| `.github/workflows/` | The build and deploy workflow. |
+| `.github/workflows/` | The build and deploy workflow, and the "Test the AI answers" workflow. |
 | `docs/` | Working notes for this project, such as the list of open FAQ placeholders. |
