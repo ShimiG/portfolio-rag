@@ -7,11 +7,14 @@
  *
  * Every reply is JSON with a `status`; "answer" carries an answer. The chat shows passages for any status
  * other than an answer, so a failure here never leaves a visitor with nothing.
+ *
+ * GET /stats is Shimi's private statistics page (see stats.js).
  */
 import { PROJECTS } from '../../config.js';
 import { createProjectMatcher } from '../../src/project-focus.js';
 import { answer } from './answer.js';
 import { readQuestion } from './request.js';
+import { handleStats } from './stats.js';
 
 const findProjects = createProjectMatcher(PROJECTS);
 const PASSAGE_TIMEOUT_MS = 3000;
@@ -38,9 +41,9 @@ async function loadPassages(keys, site, fetchFn) {
 
 /**
  * @param {Request} request
- * @param {{ ALLOWED_ORIGIN: string, SITE: string }} env
+ * @param {{ ALLOWED_ORIGIN: string, SITE: string, STATS_PASSWORD?: string }} env
  * @param {object} services
- * @param {{ admit: (visitor: string) => Promise<string>, record: (entry: object) => Promise<void> }} services.usage
+ * @param {{ admit: (visitor: string) => Promise<string>, record: (entry: object) => Promise<void>, stats: (days: number) => Promise<object> }} services.usage
  * @param {{ run: Function }} services.ai the Workers AI binding
  * @param {(promise: Promise<unknown>) => void} services.waitUntil keeps work going after the reply
  * @param {typeof fetch} [services.fetchFn]
@@ -50,7 +53,9 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
   const headers = { 'access-control-allow-origin': env.ALLOWED_ORIGIN, vary: 'origin' };
   const reply = (code, body) => Response.json(body, { status: code, headers: { ...headers, 'cache-control': 'no-store' } });
 
-  if (new URL(request.url).pathname !== '/ask') return reply(404, { status: 'not-found' });
+  const { pathname } = new URL(request.url);
+  if (pathname === '/stats') return handleStats(request, env, usage);
+  if (pathname !== '/ask') return reply(404, { status: 'not-found' });
   // Stops other websites. A script can fake this header, which is why the
   // limits below exist.
   if (request.headers.get('origin') !== env.ALLOWED_ORIGIN) return reply(403, { status: 'forbidden' });
@@ -73,9 +78,9 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
   const outcome = result?.outcome ?? (passages.length > 0 ? 'model-failed' : 'no-passages');
 
   // A failed record must not cost the visitor the reply.
-  const entry = { outcome, projects: findProjects(input.question), ms: Date.now() - started, ...cost };
+  const entry = { outcome, projects: findProjects(input.question), ms: Date.now() - started, test: input.test, ...cost };
   // The only case in which a question's text is kept (see unansweredDays).
-  if (outcome === 'not-covered') entry.question = input.question;
+  if (outcome === 'not-covered' && !input.test) entry.question = input.question;
   waitUntil(usage.record(entry).catch((err) => console.error('usage not recorded', err)));
 
   if (!result) return reply(200, { status: outcome });

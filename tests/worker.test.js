@@ -86,7 +86,7 @@ test('answers from the passages on the site and records the question without its
   assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
   const [{ ms, ...entry }] = r.recorded;
   assert.ok(ms >= 0);
-  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], model: ATTEMPTS[0], tokensIn: 100, tokensOut: 20 });
+  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], test: false, model: ATTEMPTS[0], tokensIn: 100, tokensOut: 20 });
 });
 
 test('passages from an outdated page are reported, not guessed', async () => {
@@ -123,6 +123,12 @@ test('only the text of a question that is not covered is kept', async () => {
     const r = await ask({ question: 'Is Shimi married?', passages: [KEY] }, { replies: [`OUTCOME: ${outcome}\nText.`] });
     assert.equal(r.recorded[0].question, kept, outcome);
   }
+});
+
+test('the text of an uncovered test question is not kept', async () => {
+  const r = await ask({ question: 'Is Shimi married?', passages: [KEY], test: true }, { replies: ['OUTCOME: not-covered\nThe documentation does not cover that.'] });
+  assert.equal(r.recorded[0].test, true);
+  assert.equal(r.recorded[0].question, undefined);
 });
 
 test('one model can be tested without the backup hiding its failures', async (t) => {

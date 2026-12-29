@@ -5,3 +5,7 @@ node_modules/
 dist/
 .env
 .env.*
+# Local secrets for wrangler dev
+.dev.vars
+# Work files of wrangler dev
+.wrangler/

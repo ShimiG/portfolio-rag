@@ -116,7 +116,7 @@ async function main() {
   for (const q of questions) {
     if (rows.length > 0) await sleep(PAUSE_MS);
     const sent = (await retriever.retrieve(q.question, { k: RETRIEVAL.answerK, previous: q.previous })).results.map((r) => r.chunk);
-    const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, model: values.model });
+    const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, model: values.model, test: true });
     if (reply.status === 'daily-limit') {
       console.error(`The daily limit was reached after ${rows.length} questions.`);
       break;

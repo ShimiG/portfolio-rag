@@ -3,9 +3,16 @@
  * be tested without Cloudflare; usage.js connects it to the real storage.
  */
 import { LIMITS } from './limits.js';
+import { DAILY_NEURONS, neuronsUsed } from './models.js';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
+
+/** The chat got AI answers at this time. Everything earlier was a test. */
+const LAUNCH = '2026-12-29T12:52:00.000Z';
+/** Share of the daily limit from which a day counts as busy. */
+const BUSY = 0.7;
+const MAX_LISTED = 100;
 
 /** @param {number} now milliseconds */
 export const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
@@ -28,6 +35,9 @@ export function createUsageStore(sql, limits = LIMITS) {
     tokens_in INTEGER,
     tokens_out INTEGER
   )`);
+  // Added after the first deploy, so an existing table does not have it yet.
+  const columns = sql.exec('PRAGMA table_info(questions)').toArray();
+  if (!columns.some((c) => c.name === 'test')) sql.exec('ALTER TABLE questions ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
 
   // Questions the documents do not cover: they show what is missing. Not
   // linked to the table above.
@@ -63,10 +73,10 @@ export function createUsageStore(sql, limits = LIMITS) {
     return counted.length > 0 ? 'ok' : 'daily-limit';
   }
 
-  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number, question?: string }} entry */
-  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null, question }, now) {
+  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number, test?: boolean, question?: string }} entry */
+  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null, test = false, question }, now) {
     sql.exec(
-      'INSERT INTO questions (at, outcome, projects, ms, model, tokens_in, tokens_out) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO questions (at, outcome, projects, ms, model, tokens_in, tokens_out, test) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       new Date(now).toISOString(),
       outcome,
       projects.join(','),
@@ -74,6 +84,7 @@ export function createUsageStore(sql, limits = LIMITS) {
       model,
       tokensIn,
       tokensOut,
+      test ? 1 : 0,
     );
     if (question !== undefined) sql.exec('INSERT INTO unanswered (at, question) VALUES (?, ?)', now, question);
   }
@@ -91,5 +102,50 @@ export function createUsageStore(sql, limits = LIMITS) {
     return oldest === null ? null : oldest + keep;
   }
 
-  return { admit, record, purge, nextPurge };
+  /**
+   * The numbers for the statistics page.
+   * @param {number} days length of the period, today included
+   */
+  function stats(days, now) {
+    const firstDay = utcDay(now - (days - 1) * DAY);
+    const since = firstDay > LAUNCH ? firstDay : LAUNCH;
+    const rows = (query, ...params) => sql.exec(query, ...params).toArray();
+    const visitors = 'FROM questions WHERE test = 0 AND at >= ?';
+    const grouped = (column, extra = '') => rows(`SELECT ${column} AS name, COUNT(*) AS count ${visitors} ${extra} GROUP BY ${column} ORDER BY count DESC`, since);
+
+    const perDay = new Map(grouped('substr(at, 1, 10)').map((r) => [r.name, r.count]));
+    const daily = Array.from({ length: days }, (_, i) => utcDay(now - (days - 1 - i) * DAY)).map((day) => ({ day, count: perDay.get(day) ?? 0 }));
+
+    const perProject = new Map();
+    for (const { name, count } of grouped('projects')) {
+      for (const id of name.split(',')) perProject.set(id, (perProject.get(id) ?? 0) + count);
+    }
+    const projects = [...perProject].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+
+    const total = daily.reduce((sum, d) => sum + d.count, 0);
+    const msAt = (share) => rows(`SELECT ms ${visitors} ORDER BY ms LIMIT 1 OFFSET ?`, since, Math.floor((total - 1) * share))[0].ms;
+
+    // The allowance is shared with the answer tests, so these include them.
+    const today = utcDay(now);
+    const used = rows('SELECT model, SUM(tokens_in) AS tokensIn, SUM(tokens_out) AS tokensOut FROM questions WHERE at >= ? GROUP BY model', today);
+
+    return {
+      days,
+      daily,
+      outcomes: grouped('outcome'),
+      projects,
+      models: grouped('model', 'AND model IS NOT NULL'),
+      speed: total === 0 ? { median: null, slow: null } : { median: msAt(0.5), slow: msAt(0.9) },
+      today: {
+        asked: rows('SELECT admitted FROM days WHERE day = ?', today)[0]?.admitted ?? 0,
+        limit: limits.perDay,
+        neurons: used.reduce((sum, u) => sum + neuronsUsed(u.model, u.tokensIn ?? 0, u.tokensOut ?? 0), 0),
+        allowance: DAILY_NEURONS,
+      },
+      busyDays: rows('SELECT COUNT(*) AS count FROM days WHERE day >= ? AND admitted >= ?', utcDay(now - 6 * DAY), limits.perDay * BUSY)[0].count,
+      unanswered: rows('SELECT at, question FROM unanswered WHERE at >= ? ORDER BY at DESC LIMIT ?', Date.parse(LAUNCH), MAX_LISTED).map(({ at, question }) => ({ day: utcDay(at), question })),
+    };
+  }
+
+  return { admit, record, stats, purge, nextPurge };
 }
