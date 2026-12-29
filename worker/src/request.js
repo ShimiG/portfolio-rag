@@ -31,7 +31,7 @@ function asQuestion(value) {
 
 /**
  * @param {Request} request
- * @returns {Promise<{ question: string, passages: string[], previous: string[], model?: string } | null>} null when anything is wrong with it
+ * @returns {Promise<{ question: string, passages: string[], previous: string[], model?: string, test: boolean } | null>} null when anything is wrong with it
  */
 export async function readQuestion(request) {
   const body = await readBody(request);
@@ -57,5 +57,6 @@ export async function readQuestion(request) {
   // Used by the answer tests to compare models. Only listed ones are allowed.
   const model = data.model;
   if (model !== undefined && !(typeof model === 'string' && Object.hasOwn(MODELS, model))) return null;
-  return { question, passages: [...new Set(passages)], previous: earlier, model };
+  // `test` marks the answer tests, which the statistics leave out.
+  return { question, passages: [...new Set(passages)], previous: earlier, model, test: data.test === true };
 }

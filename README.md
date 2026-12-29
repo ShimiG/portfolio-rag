@@ -250,7 +250,15 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 The "Cloudflare Workers and Pages" GitHub app must have access to this repository (GitHub, Settings, Applications). Without it, Cloudflare may build once and then never hear about later pushes, so the Worker stays on old code. The deploy log shows which code is live: it lists an `AI` binding once the version with the model is deployed.
 
-**Locally:** `npm ci` and `npm run dev` in `worker/`. `npm run check` there bundles it without deploying.
+### Statistics page
+
+`GET /stats` on the Worker shows questions per day, outcomes, projects named, reply time, the share of today's limits used, and the questions the documents do not cover. It points out when the bot reached 70% of its daily limit on three days of the last week, which is the moment to consider a paid plan. The answer tests mark their questions with `test`, so they do not count, except in today's limits.
+
+It is behind a password (any user name works). In the Cloudflare dashboard, open the `portfolio-rag` Worker, Settings, Variables and Secrets, and add `STATS_PASSWORD` with the type Secret: a random one of at least 20 characters. Until then the page stays closed. The page runs no scripts, because it shows text that strangers typed.
+
+A password was chosen over Cloudflare Access, because Access asks for payment details even on its free plan, and this project should not be able to create a bill.
+
+**Locally:** `npm ci` and `npm run dev` in `worker/`. A `STATS_PASSWORD=...` line in `worker/.dev.vars` (not committed) opens the statistics page there. `npm run check` there bundles it without deploying.
 
 ## PROJECT_FAQ.md files
 

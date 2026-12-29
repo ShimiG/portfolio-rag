@@ -15,6 +15,10 @@ export class Usage extends DurableObject {
     return this.store.admit(visitor, Date.now());
   }
 
+  stats(days) {
+    return this.store.stats(days, Date.now());
+  }
+
   async record(entry) {
     this.store.record(entry, Date.now());
     await this.schedulePurge();
