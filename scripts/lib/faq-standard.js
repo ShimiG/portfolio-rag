@@ -59,8 +59,7 @@ export const PROJECT_SENTENCES = {
     'I chose to have every change arrive as a pull request so that I can review it, instead of letting the AI write ' +
     'whatever it wants.',
   'portfolio-rag':
-    'Showing passages instead of generated answers is only the first stage of my plan, and generated answers are the ' +
-    'next one.',
+    'I planned it in two stages: first the chat showed passages from the documents, and then I added generated answers.',
 };
 
 /**
