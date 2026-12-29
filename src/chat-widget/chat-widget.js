@@ -443,7 +443,8 @@ class PortfolioRagChat extends HTMLElement {
       else {
         const { projectName, section, sourceUrl } = sources[part.source - 1];
         if (isSafeLink(sourceUrl)) {
-          text.append(colorStop(this.sourceLink(sourceUrl, { className: 'cite', text: String(part.source), attrs: { 'aria-label': `Source ${part.source}: ${projectName}, ${section}` } }), projectName));
+          // A word joiner keeps the number on the same line as the word before it.
+          text.append('\u2060', colorStop(this.sourceLink(sourceUrl, { className: 'cite', text: String(part.source), attrs: { 'aria-label': `Source ${part.source}: ${projectName}, ${section}` } }), projectName));
         }
       }
     }
