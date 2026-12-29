@@ -6,20 +6,21 @@
 <title>Ask about Shimi and the projects</title>
 <meta name="description" content="Ask about Shimi and the projects. AI writes short answers from Shimi's documents, with links to the sources.">
 <style>
+  /* The portfolio's own colours, so this page and the chat match it. */
   :root {
-    --bg: #F2F5F7; --panel: #E4EBEF; --fg: #13212C; --muted: #4D5E6B; --line: #C9D4DB;
-    --accent: #0A6767; --accent-fg: #FFFFFF; --signal: #A85F00; --stage: #FFFFFF;
-    --display: "Bricolage Grotesque", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
-    --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
-    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --bg: #FFFFFF; --stage: #FFFFFF; --panel: #F0EFF7; --fg: #26233F; --muted: #5E5A78; --line: #D9D7E6;
+    --route-fg: #FFFFFF; --accent: #2F7482;
+    --l1: #B03A6E; --l2: #3F62BF; --l3: #2F7A5A; --l4: #AB5228; --l5: #7452B8; --l6: #2F7482;
+    --body: "Overpass", "Highway Gothic", "Segoe UI", Helvetica, Arial, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0E151B; --panel: #17212A; --fg: #E3EAEF; --muted: #96A6B2; --line: #2A3843;
-      --accent: #5CC8BD; --accent-fg: #06201E; --signal: #F0B84A; --stage: #0E151B; color-scheme: dark; }
+    :root { --bg: #171528; --stage: #171528; --panel: #211F38; --fg: #ECEAF5; --muted: #ABA7C4; --line: #3B3857;
+      --route-fg: #171528; --accent: #82C6D2;
+      --l1: #E58DB0; --l2: #93ADEB; --l3: #74C7A2; --l4: #E8A578; --l5: #B7A0E3; --l6: #82C6D2; color-scheme: dark; }
   }
   body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.6; }
   main { max-width: 40rem; margin: 0 auto; padding: 3rem 16px; }
-  h1 { font-family: var(--display); font-size: clamp(2rem, 6vw, 3rem); line-height: 1; letter-spacing: -0.02em; margin: 0 0 1rem; }
+  h1 { font-weight: 800; font-size: clamp(2rem, 6vw, 3rem); line-height: 1; letter-spacing: -0.04em; margin: 0 0 1rem; }
   a { color: var(--accent); }
 </style>
 </head>

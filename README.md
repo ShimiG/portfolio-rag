@@ -182,7 +182,19 @@ Future work, out of scope for v1: reranking with a cross-encoder (retrieve wide,
 
 ## The chat widget
 
-`<portfolio-rag-chat>` is a web component with no framework, because the portfolio is one plain HTML file with inline CSS and no build step. It uses the portfolio's colour and font variables when they are present on the page, so it matches the site in light and dark mode, and falls back to the same values otherwise.
+`<portfolio-rag-chat>` is a web component with no framework, because the portfolio is one plain HTML file with inline CSS and no build step. It uses the portfolio's colour and font variables when they are present on the page, so it matches the site in light and dark mode, and falls back to the same values otherwise. The styles are in `src/chat-widget/styles.js`.
+
+The portfolio is drawn as a transit map, and the chat is a station on it:
+
+| Part | Design | Why |
+| --- | --- | --- |
+| Button and visitor's messages | Yellow | On the page yellow means a person. |
+| Answers | Soft grey box, with sources below as numbered stops in the colour of each project's line | The number in the text and the stop in the list are visibly the same thing, and the colour says which project it is. |
+| Opening | The button grows into the panel, then the six project lines are drawn in the header | Shows where the panel came from. |
+| Waiting | A train moves between stops, next to the current step | An answer takes a few seconds, and movement shows that it is being worked on. |
+| Answer | Typed out, at most 5 seconds; a click or a new question shows the rest at once | Feels like someone writing back, without holding up a fast reader. The service sends an answer only after checking its sources, so the text arrives whole and the typing is done in the browser (`typing.js`). |
+
+Visitors who ask their system for reduced motion get none of the movement, and answers appear at once.
 
 To add it to a page on shimig.github.io:
 
@@ -196,7 +208,7 @@ To add it to a page on shimig.github.io:
 - **Answers.** An answer is plain text (never parsed as HTML) with numbered links to its sources, and asks whether it was helpful. The last two questions are sent along, so follow-ups work. A visible note says that AI writes the answers, that they can be wrong, and what happens to a question.
 - **Fallback.** When the service gives no usable answer, the panel says so and shows the three closest passages, each with a link to the source. Below the threshold it says it could not find the answer and links to every project.
 - **One switch.** `ANSWERS.service` in `config.js` is the address of the answer service. Empty turns the AI off: the chat shows passages only, and questions stay in the browser.
-- **Accessibility.** Keyboard usable (the panel opens with focus in the question box, Escape closes it and returns focus to the button), visible focus outlines, live regions for status and results, labelled controls, and a layout that fits a 360-pixel-wide phone.
+- **Accessibility.** Keyboard usable (the panel opens with focus in the question box, Escape closes it and returns focus to the button), visible focus outlines, and labelled controls. Screen readers get each answer once and whole, not letter by letter. On a phone the panel fills the screen, and it opens without the keyboard covering it.
 - **Limits.** Questions are capped at 300 characters.
 
 Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX runtime (25.6 MB). Every file is checked against GitHub Pages' 100 MB file limit at build time.
