@@ -1,7 +1,7 @@
 {
   "name": "portfolio-rag",
   "version": "0.1.0",
-  "description": "Retrieval-only chatbot over Shimi's project documentation, served as static files on GitHub Pages",
+  "description": "Chatbot over Shimi's profile and project documentation: search in the browser, AI answers with sources",
   "type": "module",
   "private": true,
   "license": "MIT",
