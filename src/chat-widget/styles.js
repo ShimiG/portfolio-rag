@@ -125,7 +125,8 @@ h2 { margin: 0; font-weight: 800; font-size: 1.3125rem; line-height: 1.2; letter
   display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0.1em 0.25rem 0; border-radius: 999px;
   background: var(--route); color: var(--stop-fg, var(--c-route-fg)); font-size: 0.8125rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
 }
-.cite { margin-inline: 0.2rem 0.05rem; vertical-align: 0.08em; text-decoration: none; }
+/* Plain inline, so the number never wraps to a new line without the word before it. */
+.cite { display: inline; margin-inline: 0.2rem 0.05rem; padding: 0.2em 0.5em 0.1em; vertical-align: 0.08em; text-decoration: none; }
 .cite:hover { box-shadow: 0 0 0 2px var(--c-received), 0 0 0 4px var(--route); }
 .route { align-self: stretch; margin: 0; padding: 0; list-style: none; }
 .route li { position: relative; display: grid; grid-template-columns: 1.375rem minmax(0, 1fr); gap: 0 0.75rem; align-items: start; padding-bottom: 0.625rem; }
