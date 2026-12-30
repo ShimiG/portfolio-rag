@@ -92,6 +92,7 @@ export const RETRIEVAL = {
  */
 export const TOPICS = [
   { id: 'status', name: 'Project status', sections: ['Status'] },
+  { id: 'activity', name: 'Recent activity', sections: ['Status'] },
   { id: 'setup', name: 'Setup and running it', sections: ['Status'] },
   { id: 'tech', name: 'How it works', sections: ['Overview'] },
   { id: 'integrations', name: 'Services and data', sections: ['External services and integrations'] },

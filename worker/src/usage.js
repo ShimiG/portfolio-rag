@@ -19,6 +19,14 @@ export class Usage extends DurableObject {
     return this.store.stats(days, Date.now());
   }
 
+  recentLive(keys) {
+    return this.store.recentLive(keys, Date.now());
+  }
+
+  keepLive(entries) {
+    this.store.keepLive(entries, Date.now());
+  }
+
   async record(entry) {
     this.store.record(entry, Date.now());
     await this.schedulePurge();

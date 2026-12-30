@@ -15,14 +15,15 @@ function withTimeout(promise, ms) {
  * @param {string} input.question
  * @param {object[]} input.passages
  * @param {string[]} input.previous
+ * @param {boolean} [input.liveMissing] live data was needed and could not be loaded
  * @param {string} [input.model] key of MODELS, to test one model without a backup
  * @param {{ run: (id: string, input: object) => Promise<object> }} ai the Workers AI binding
  * @param {number} [timeout]
  * @returns {Promise<{ reply: ReturnType<typeof readReply>, model?: string, tokensIn: number, tokensOut: number }>}
  *   `reply` is null when no model gave a usable answer; tokens cover every attempt
  */
-export async function answer({ question, passages, previous, model }, ai, timeout = MODEL_TIMEOUT_MS) {
-  const messages = buildMessages(question, passages, previous);
+export async function answer({ question, passages, previous, model, liveMissing }, ai, timeout = MODEL_TIMEOUT_MS) {
+  const messages = buildMessages(question, passages, previous, liveMissing);
   let tokensIn = 0;
   let tokensOut = 0;
   for (const name of model ? [model] : ATTEMPTS) {

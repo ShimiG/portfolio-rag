@@ -38,7 +38,7 @@ const MAX_PREVIOUS = 2;
 const SLOW_MS = 5000;
 
 const NOTES = {
-  ai: "AI writes these answers from Shimi's documents and can be wrong, so check the sources. Questions are sent to Cloudflare; the ones the documents do not cover are kept for 30 days, so please leave out personal details.",
+  ai: "AI writes these answers from Shimi's documents and GitHub activity, and can be wrong, so check the sources. Questions are sent to Cloudflare; the ones the documents do not cover are kept for 30 days, so please leave out personal details.",
   passages: "Results are passages from Shimi's profile and project documentation, not generated answers. Your question stays in your browser; only chat use is counted, without cookies.",
 };
 
@@ -459,9 +459,12 @@ class PortfolioRagChat extends HTMLElement {
     if (sources.length === 0) return [text];
 
     const list = el('ol', { className: 'route sources', attrs: { 'aria-label': 'Sources' } });
-    sources.forEach(({ projectName, section, sourceUrl }, i) => {
+    sources.forEach(({ projectName, section, sourceUrl, live }, i) => {
       const name = `${projectName}: ${section}`;
-      list.append(stop(i, projectName, isSafeLink(sourceUrl) ? this.sourceLink(sourceUrl, { text: name }) : el('span', { text: name })));
+      const content = el('span');
+      content.append(isSafeLink(sourceUrl) ? this.sourceLink(sourceUrl, { text: name }) : el('span', { text: name }));
+      if (live === true) content.append(' ', el('span', { className: 'live', text: 'Live from GitHub' }));
+      list.append(stop(i, projectName, content));
     });
     return [text, list, this.feedbackNode()];
   }

@@ -11,8 +11,10 @@
   // no allowed origin, so it only proves that the Worker deploys, and refuses
   // every question.
   "previews": {},
-  // Public settings. The one secret, STATS_PASSWORD, is set in the Cloudflare
-  // dashboard and opens the statistics page.
+  // Public settings. Two secrets are set in the Cloudflare dashboard:
+  // STATS_PASSWORD opens the statistics page, and GITHUB_MCP_TOKEN reads
+  // recent activity from GitHub. Without the second, answers use the
+  // documents only.
   "vars": {
     "ALLOWED_ORIGIN": "https://shimig.github.io",
     "SITE": "https://shimig.github.io/portfolio-rag/"

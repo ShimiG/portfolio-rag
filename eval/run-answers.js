@@ -58,6 +58,7 @@ export function problems(question, reply, sent) {
 
   const found = [];
   if (!question.outcomes.includes(reply.outcome)) found.push(`outcome ${reply.outcome}, expected ${question.outcomes.join(' or ')}`);
+  if (question.live && !reply.sources.some((s) => s.live)) found.push('cites nothing live from GitHub');
   if (hasExpected && FACTUAL.includes(reply.outcome)) {
     const cited = sent.filter((c) => reply.sources.some((s) => s.key === c.key));
     if (!cited.some(isExpected)) found.push('cites none of the expected passages: check the answer');
@@ -91,7 +92,7 @@ function report(rows, model) {
     if (r.previous) lines.push(`Earlier: ${r.previous.join(' / ')}`, '');
     for (const p of r.problems) lines.push(`**Check: ${p}**`, '');
     lines.push(`_${r.reply.outcome ?? r.reply.status}, ${r.ms} ms_`, '', r.reply.answer ?? '(no answer)');
-    for (const [i, s] of (r.reply.sources ?? []).entries()) lines.push(`${i === 0 ? '\n' : ''}- [${i + 1}] ${s.projectName} - ${s.section}`);
+    for (const [i, s] of (r.reply.sources ?? []).entries()) lines.push(`${i === 0 ? '\n' : ''}- [${i + 1}] ${s.projectName} - ${s.section}${s.live ? ' (live)' : ''}`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -119,8 +120,9 @@ async function main() {
   const rows = [];
   for (const q of questions) {
     if (rows.length > 0) await sleep(PAUSE_MS);
-    const sent = (await retriever.retrieve(q.question, { k: RETRIEVAL.answerK, previous: q.previous })).results.map((r) => r.chunk);
-    const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, model: values.model, test: true });
+    const { results, topic } = await retriever.retrieve(q.question, { k: RETRIEVAL.answerK, previous: q.previous });
+    const sent = results.map((r) => r.chunk);
+    const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, topic, model: values.model, test: true });
     if (reply.status === 'daily-limit') {
       console.error(`The daily limit was reached after ${rows.length} questions.`);
       break;
