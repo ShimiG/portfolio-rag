@@ -88,6 +88,13 @@ test('no project named: every project, the latest change first', async () => {
   assert.ok(calls.every((c) => c.params.name === 'list_commits'));
 });
 
+test('edits to documents do not hide what was built, but still count as the last change', async () => {
+  const { fetchFn } = github({ commits: { 'is-it-real': [commit('2026-12-28T10:00:00Z', 'docs: update README'), commit('2026-12-26T10:00:00Z', 'Calmer panel')] } });
+  const { passages } = await recentActivity(['is-it-real'], { token: 't', usage: usageAt(), fetchFn });
+  assert.match(passages[0].text, /by date:\n2026-12-26: Calmer panel\n2026-12-28: the newest change of any kind/);
+  assert.doesNotMatch(passages[0].text, /README/);
+});
+
 test('replies are used again for 15 minutes', async () => {
   const usage = usageAt();
   const { calls, fetchFn } = github();

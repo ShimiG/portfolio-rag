@@ -256,3 +256,25 @@ test('a known topic is recorded, and an unknown one does not stop the question',
   assert.equal(await about('made-up'), null);
   assert.equal(await about({ id: 'status' }), null);
 });
+
+test('a question in Hebrew is translated, within the limits, and nothing else is', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const go = (body, options) => ask(body, { path: '/translate', ...options });
+  const r = await go({ question: 'מי זה שימי?' }, { replies: ['"Who is Shimi?"\nA note.'] });
+  assert.deepEqual([r.json, r.admitted.length, r.recorded.length], [{ status: 'ok', english: 'Who is Shimi?' }, 1, 0]);
+  assert.equal((await go({ question: 'Who is Shimi?' })).code, 400);
+  assert.equal((await go({ question: 'שלום', }, { decision: 'daily-limit' })).code, 429);
+  assert.deepEqual((await go({ question: 'שלום' }, { replies: ['שלום', 'x'.repeat(301)] })).json, { status: 'model-failed' });
+});
+
+test('a question in Hebrew is answered in Hebrew, with its translation as help', async () => {
+  const body = { question: 'האם מנהל המוזיקה שוחרר?', passages: [KEY], english: 'Is Music Manager released?' };
+  const r = await ask(body, { replies: ['OUTCOME: answered\nכן, Music Manager שוחרר [1].'] });
+  assert.equal(r.json.answer, 'כן, Music Manager שוחרר [1].');
+  assert.match(r.prompts[0].messages[1].content, /writes Hebrew[\s\S]*Question: האם[^\n]*\nIn English: Is Music Manager released\?$/);
+  assert.ok(r.prompts[0].max_completion_tokens > MODELS.gemma.options.max_completion_tokens);
+  assert.deepEqual(r.recorded[0].projects, ['music-manager']);
+  // An English question never gets a second text from the browser.
+  const plain = await ask({ question: 'Is it released?', passages: [KEY], english: 'Something else' });
+  assert.doesNotMatch(plain.prompts[0].messages[1].content, /Something else|writes Hebrew/);
+});

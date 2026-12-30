@@ -40,6 +40,8 @@ export const ATTEMPTS = ['gemma', 'gemma', 'glm'];
 export const TEMPERATURE = 0.2;
 /** Per attempt. The slowest usable reply in the answer test took 4.1 s. */
 export const MODEL_TIMEOUT_MS = 5_000;
+/** Hebrew takes about twice as many tokens as English for the same text, so also more time. */
+export const HEBREW = { tokens: 400, timeoutMs: 7_000 };
 
 /** Cloudflare's free AI allowance, in neurons per UTC day. */
 export const DAILY_NEURONS = 10_000;

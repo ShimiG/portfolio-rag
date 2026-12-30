@@ -22,9 +22,11 @@ import { MODEL, RETRIEVAL, PROJECTS, TOPICS, GENERAL, OWNER, ANSWERS } from '../
 import { createEmbedder } from '../embedder.js';
 import { createRetriever } from '../retriever.js';
 import { createTopicModel } from '../topic-model.js';
+import { isHebrew } from '../language.js';
 import { countEvent } from '../stats/events.js';
-import { askService, answerParts } from './answer-client.js';
+import { askService, translateQuestion, answerParts } from './answer-client.js';
 import { toPlainText, shorten, isSafeLink } from './plain-text.js';
+import { STRINGS } from './strings.js';
 import { STYLE } from './styles.js';
 import { typeOut } from './typing.js';
 
@@ -40,13 +42,6 @@ const SLOW_MS = 5000;
 const NOTES = {
   ai: "AI writes these answers from Shimi's documents and GitHub activity, and can be wrong, so check the sources. Questions are sent to Cloudflare; the ones the documents do not cover are kept for 30 days, so please leave out personal details.",
   passages: "Results are passages from Shimi's profile and project documentation, not generated answers. Your question stays in your browser; only chat use is counted, without cookies.",
-};
-
-/** Why passages are shown instead of an answer, by the service's status. */
-const FALLBACK = {
-  'visitor-limit': 'That was a lot of questions in a minute, so here are the closest passages instead of an answer:',
-  'daily-limit': 'The AI has reached its limit for today, so here are the closest passages instead of an answer:',
-  default: 'The AI could not answer just now, so here are the closest passages instead:',
 };
 
 /** Shown before the first question. All are part of the answer test (eval/), so they are known to work. */
@@ -115,6 +110,11 @@ function colorStop(node, projectName) {
 function projectOf(sources) {
   const ids = new Set(PROJECTS.filter((p) => sources.some((s) => s.projectName === p.name)).map((p) => p.id));
   return ids.size === 1 ? [...ids] : [];
+}
+
+/** Marks project names as left-to-right, or the "?" of "Is It Real?" jumps to its other side in Hebrew. */
+function isolateNames(text) {
+  return PROJECTS.reduce((t, { name }) => t.replaceAll(name, `\u2066${name}\u2069`), text);
 }
 
 /** One numbered stop on a route. */
@@ -192,7 +192,7 @@ class PortfolioRagChat extends HTMLElement {
     const label = el('label', { className: 'visually-hidden', text: 'Your question', attrs: { for: 'rag-q' } });
     this.input = el('input', {
       attrs: {
-        id: 'rag-q', type: 'text', name: 'q', autocomplete: 'off', enterkeyhint: 'send', required: '',
+        id: 'rag-q', type: 'text', dir: 'auto', name: 'q', autocomplete: 'off', enterkeyhint: 'send', required: '',
         maxlength: String(RETRIEVAL.maxQuestionLength), placeholder: 'Type a question',
       },
     });
@@ -263,7 +263,8 @@ class PortfolioRagChat extends HTMLElement {
       this.suggestions.append(button);
     }
     box.append(
-      el('p', { className: 'hello', text: "Hi. Ask me about Shimi's work, or how any of the projects was built." }),
+      el('p', { className: 'hello', text: "Hi! Ask me about Shimi's work, or how any of the projects was built." }),
+      ...(ANSWERS.service ? [el('p', { className: 'hebrew', text: 'אפשר לשאול גם בעברית.', attrs: { lang: 'he', dir: 'rtl' } })] : []),
       el('p', { className: 'note', text: ANSWERS.service ? NOTES.ai : NOTES.passages }),
       this.suggestions,
     );
@@ -357,31 +358,45 @@ class PortfolioRagChat extends HTMLElement {
     this.input.value = '';
     this.setStatus('');
     this.suggestions.hidden = true;
-    const { exchange, bubble, say } = this.addExchange(question);
+    const hebrew = ANSWERS.service !== '' && isHebrew(question);
+    const words = STRINGS[hebrew ? 'he' : 'en'];
+    const { exchange, bubble, say } = this.addExchange(question, hebrew);
     let slow;
     try {
       const loading = (this.ready ??= this.prepare());
-      say('Getting ready');
+      say(words.preparing);
       const retriever = await loading;
-      say('Searching the documents');
-      const { status, focus, results, topic } = await retriever.retrieve(question, {
+      if (question.trim().length > RETRIEVAL.maxQuestionLength) throw new Error(`please keep the question under ${RETRIEVAL.maxQuestionLength} characters`);
+      // The search only knows English, so it gets a translation.
+      let english;
+      if (hebrew) {
+        say(words.translating);
+        const translation = await translateQuestion(ANSWERS.service, question);
+        if (translation.status !== 'ok') {
+          this.askButton.disabled = false;
+          await this.show(exchange, bubble, this.notFoundNodes(words, words.untranslated));
+          return;
+        }
+        english = translation.english;
+      }
+      say(words.searching);
+      const { status, focus, results, topic } = await retriever.retrieve(english ?? question, {
         k: ANSWERS.service ? RETRIEVAL.answerK : RETRIEVAL.topK,
         previous: this.previous,
         about: this.about,
       });
-      if (status === 'too-long') throw new Error(`please keep the question under ${RETRIEVAL.maxQuestionLength} characters`);
 
       // The model also sees questions with a low score: it can tell a greeting
       // or an unusual question from one the documents do not cover.
       let reply = null;
       if (ANSWERS.service) {
-        say('Writing an answer');
-        slow = setTimeout(() => say('Still working on it'), SLOW_MS);
-        reply = await askService(ANSWERS.service, { question, chunks: results.map((r) => r.chunk), previous: this.previous, about: this.about.findLast((ids) => ids.length > 0) ?? [], topic });
+        say(words.writing);
+        slow = setTimeout(() => say(words.slow), SLOW_MS);
+        reply = await askService(ANSWERS.service, { question, english, chunks: results.map((r) => r.chunk), previous: this.previous, about: this.about.findLast((ids) => ids.length > 0) ?? [], topic });
         clearTimeout(slow);
       }
-      const nodes = reply?.status === 'answer' ? this.answerNodes(reply) : this.passageNodes(status, results, reply?.status);
-      this.previous = [...this.previous, question].slice(-MAX_PREVIOUS);
+      const nodes = reply?.status === 'answer' ? this.answerNodes(reply, words) : this.passageNodes(status, results, words, reply?.status);
+      this.previous = [...this.previous, english ?? question].slice(-MAX_PREVIOUS);
       this.about = [...this.about, focus.length > 0 ? focus : projectOf(reply?.sources ?? [])].slice(-MAX_PREVIOUS);
       this.askButton.disabled = false; // the next question need not wait for the typing
       await this.show(exchange, bubble, nodes);
@@ -399,14 +414,14 @@ class PortfolioRagChat extends HTMLElement {
   }
 
   /** Shows the question at once, with a waiting message below it. */
-  addExchange(question) {
-    const exchange = el('div', { className: 'exchange' });
+  addExchange(question, hebrew) {
+    const exchange = el('div', { className: hebrew ? 'exchange hebrew' : 'exchange', attrs: hebrew ? { lang: 'he' } : {} });
     const bubble = el('div', { className: 'received waiting' });
     const track = el('span', { className: 'track', attrs: { 'aria-hidden': 'true' } });
     track.append(el('i'), el('i'), el('i'), el('i'), el('b'));
     const label = el('span');
     bubble.append(track, label);
-    exchange.append(el('p', { className: 'question', text: question }), bubble);
+    exchange.append(el('p', { className: 'question', text: hebrew ? isolateNames(question) : question }), bubble);
     this.log.append(exchange);
     this.following = true;
     this.follow(exchange);
@@ -453,11 +468,11 @@ class PortfolioRagChat extends HTMLElement {
     return link;
   }
 
-  answerNodes({ answer, sources, suggestion }) {
+  answerNodes({ answer, sources, suggestion }, words) {
     countEvent('answerShown');
     const text = el('p', { className: 'answer' });
     for (const part of answerParts(answer, sources.length)) {
-      if (part.text) text.append(part.text);
+      if (part.text) text.append(isHebrew(part.text) ? isolateNames(part.text) : part.text);
       else if (part.link) text.append(el('a', { text: part.link.replace(/^https:\/\/www\.|\/$/g, ''), attrs: { href: part.link, target: '_blank', rel: 'noopener' } }));
       else {
         const { projectName, section, sourceUrl } = sources[part.source - 1];
@@ -466,24 +481,24 @@ class PortfolioRagChat extends HTMLElement {
         }
       }
     }
-    const next = typeof suggestion === 'string' ? [this.suggestionNode(suggestion)] : [];
+    const next = typeof suggestion === 'string' ? [this.suggestionNode(suggestion, words)] : [];
     if (sources.length === 0) return [text, ...next];
 
-    const list = el('ol', { className: 'route sources', attrs: { 'aria-label': 'Sources' } });
+    const list = el('ol', { className: 'route sources', attrs: { 'aria-label': words.sources } });
     sources.forEach(({ projectName, section, sourceUrl, live }, i) => {
       const name = `${projectName}: ${section}`;
       const content = el('span');
-      content.append(isSafeLink(sourceUrl) ? this.sourceLink(sourceUrl, { text: name }) : el('span', { text: name }));
-      if (live === true) content.append(' ', el('span', { className: 'live', text: 'Live from GitHub' }));
+      content.append(isSafeLink(sourceUrl) ? this.sourceLink(sourceUrl, { text: name, attrs: { dir: 'ltr' } }) : el('span', { text: name, attrs: { dir: 'ltr' } }));
+      if (live === true) content.append(' ', el('span', { className: 'live', text: words.live }));
       list.append(stop(i, projectName, content));
     });
-    return [text, list, ...next, this.feedbackNode()];
+    return [text, list, ...next, this.feedbackNode(words)];
   }
 
   /** A question the visitor can ask next with one click. */
-  suggestionNode(question) {
-    const box = el('div', { className: 'suggestions next', attrs: { role: 'group', 'aria-label': 'You could ask' } });
-    const button = el('button', { text: question, attrs: { type: 'button' } });
+  suggestionNode(question, words) {
+    const box = el('div', { className: 'suggestions next', attrs: { role: 'group', 'aria-label': words.next } });
+    const button = el('button', { text: isHebrew(question) ? isolateNames(question) : question, attrs: { type: 'button' } });
     button.addEventListener('click', () => {
       this.focusPanel();
       this.ask(question);
@@ -492,14 +507,14 @@ class PortfolioRagChat extends HTMLElement {
     return box;
   }
 
-  feedbackNode() {
-    const box = el('div', { className: 'feedback', attrs: { role: 'group', 'aria-label': 'Was this helpful?' } });
-    box.append(el('span', { text: 'Was this helpful?' }));
-    for (const [event, label] of [['helpful', 'Yes'], ['notHelpful', 'No']]) {
+  feedbackNode(words) {
+    const box = el('div', { className: 'feedback', attrs: { role: 'group', 'aria-label': words.helpful } });
+    box.append(el('span', { text: words.helpful }));
+    for (const [event, label] of [['helpful', words.yes], ['notHelpful', words.no]]) {
       const button = el('button', { text: label, attrs: { type: 'button' } });
       button.addEventListener('click', () => {
         countEvent(event);
-        const thanks = el('span', { text: 'Thank you.', attrs: { tabindex: '-1' } });
+        const thanks = el('span', { text: words.thanks, attrs: { tabindex: '-1' } });
         box.replaceChildren(thanks);
         thanks.focus(); // the button that had the focus is gone
       });
@@ -509,12 +524,12 @@ class PortfolioRagChat extends HTMLElement {
   }
 
   /** @param {string} [failure] the service's status when it gave no answer */
-  passageNodes(status, results, failure) {
+  passageNodes(status, results, words, failure) {
     if (failure) countEvent('fallbackShown');
-    if (status === 'not-found') return this.notFoundNodes();
+    if (status === 'not-found') return this.notFoundNodes(words);
     countEvent('passagesShown');
     const shown = results.slice(0, RETRIEVAL.displayK);
-    const intro = failure ? FALLBACK[failure] ?? FALLBACK.default : `${shown.length} passage${shown.length === 1 ? '' : 's'} from Shimi's profile and documentation:`;
+    const intro = failure ? words[failure === 'visitor-limit' || failure === 'daily-limit' ? failure : 'failed'] : `${shown.length} passage${shown.length === 1 ? '' : 's'} from Shimi's profile and documentation:`;
     const list = el('ol', { className: 'route passages', attrs: { 'aria-label': 'Passages' } });
     shown.forEach(({ chunk }, i) => {
       const item = el('div', { className: 'stop-text' });
@@ -544,13 +559,13 @@ class PortfolioRagChat extends HTMLElement {
     return [el('p', { text: intro }), list];
   }
 
-  notFoundNodes() {
+  notFoundNodes(words, text = words.notFound) {
     countEvent('notFound');
     const list = el('ol', { className: 'route sources', attrs: { 'aria-label': 'Projects' } });
     PROJECTS.forEach((p, i) => {
-      list.append(stop(i, p.name, el('a', { text: p.name, attrs: { href: `https://github.com/${OWNER}/${p.repo ?? 'portfolio-rag'}`, target: '_blank', rel: 'noopener' } })));
+      list.append(stop(i, p.name, el('a', { text: p.name, attrs: { dir: 'ltr', href: `https://github.com/${OWNER}/${p.repo ?? 'portfolio-rag'}`, target: '_blank', rel: 'noopener' } })));
     });
-    return [el('p', { text: "I could not find this in Shimi's profile or project documentation. The projects are:" }), list];
+    return [el('p', { text }), list];
   }
 }
 

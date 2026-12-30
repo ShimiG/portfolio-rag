@@ -1,0 +1,41 @@
+/** The chat's own words around an answer, in the language of the question. */
+export const STRINGS = {
+  en: {
+    preparing: 'Getting ready',
+    searching: 'Searching the documents',
+    writing: 'Writing an answer',
+    slow: 'Still working on it',
+    sources: 'Sources',
+    live: 'Live from GitHub',
+    next: 'You could ask',
+    helpful: 'Was this helpful?',
+    yes: 'Yes',
+    no: 'No',
+    thanks: 'Thank you.',
+    notFound: "I could not find this in Shimi's profile or project documentation. The projects are:",
+    // Why passages are shown instead of an answer, by the service's status.
+    'visitor-limit': 'That was a lot of questions in a minute, so here are the closest passages instead of an answer:',
+    'daily-limit': 'The AI has reached its limit for today, so here are the closest passages instead of an answer:',
+    failed: 'The AI could not answer just now, so here are the closest passages instead:',
+  },
+  he: {
+    preparing: 'רק רגע, מתארגנים',
+    translating: 'קוראים את השאלה',
+    searching: 'מחפשים במסמכים',
+    writing: 'כותבים תשובה',
+    slow: 'עוד רגע, עדיין עובדים על זה',
+    sources: 'מקורות',
+    live: 'בזמן אמת מ-GitHub',
+    next: 'אפשר לשאול גם',
+    helpful: 'התשובה עזרה?',
+    yes: 'כן',
+    no: 'לא',
+    thanks: 'תודה!',
+    notFound: 'לא מצאתי על זה מידע. אלה הפרויקטים של שימי:',
+    'visitor-limit': 'היו הרבה שאלות בדקה האחרונה. בינתיים, אלה הקטעים הכי קרובים, באנגלית:',
+    'daily-limit': 'ה-AI הגיע למכסה היומית. בינתיים, אלה הקטעים הכי קרובים, באנגלית:',
+    failed: 'ה-AI לא הצליח לענות כרגע. בינתיים, אלה הקטעים הכי קרובים, באנגלית:',
+    // Without a translation there is nothing to search with.
+    untranslated: 'לא הצלחתי לקרוא את השאלה בעברית כרגע. אפשר לנסות שוב עוד מעט, או לשאול באנגלית. אלה הפרויקטים של שימי:',
+  },
+};

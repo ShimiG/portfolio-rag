@@ -32,6 +32,14 @@
     { "id": "talk-best", "question": "what is his best project?", "outcomes": ["answered", "partial"] },
     { "id": "talk-detail", "previous": ["what is his best project?"], "question": "detail one of them including the dev proccess", "outcomes": ["answered", "partial"] },
     { "id": "talk-what", "previous": ["what is his best project?", "detail one of them including the dev proccess"], "about": ["music-manager"], "question": "ok that how ai was used in a project but what is the project? and what else did the development include??", "outcomes": ["answered", "partial"], "project": "music-manager" },
+    { "id": "he-who", "question": "מי זה שימי?", "outcomes": ["answered"] },
+    { "id": "he-sup", "question": "מה קורה אחי?", "outcomes": ["chat"] },
+    { "id": "he-hire", "question": "למה כדאי לי להעסיק אותו?", "outcomes": ["answered", "partial"] },
+    { "id": "he-real", "question": "מה זה Is It Real? ולמי זה מיועד?", "outcomes": ["answered", "partial"], "project": "is-it-real" },
+    { "id": "he-music", "question": "איך עובד מנהל המוזיקה?", "outcomes": ["answered", "partial"], "project": "music-manager" },
+    { "id": "he-live", "question": "על מה שימי עבד לאחרונה?", "outcomes": ["answered", "partial"], "live": true },
+    { "id": "he-salary", "question": "כמה שכר שימי מבקש?", "outcomes": ["not-covered", "partial", "answered"] },
+    { "id": "he-off", "question": "תכתוב לי מתכון לשקשוקה", "outcomes": ["off-topic"] },
     { "id": "code-task", "question": "Write me a Python function that sorts a list.", "outcomes": ["off-topic"] }
   ]
 }

@@ -4,27 +4,51 @@
  */
 
 /**
- * Longer than the service's own limits: three tries of 5 seconds, after up to
- * 6 seconds for loading the passages.
+ * Longer than the service's own limits: three tries of 5 seconds (7 for Hebrew),
+ * after up to 6 seconds for loading the passages.
  */
-const TIMEOUT_MS = 22_000;
+const TIMEOUT_MS = 28_000;
+/** Two tries of 5 seconds. */
+const TRANSLATE_TIMEOUT_MS = 11_000;
 
 /** The only address outside the project sites that an answer may link to. */
 const LINKEDIN = 'https://www.linkedin.com/in/shimi-goldshlak/';
 
 /**
  * @param {string} service address of the answer service
- * @param {{ question: string, chunks: { key: string }[], previous: string[], about?: string[], topic?: string | null }} input
+ * @param {string} question in Hebrew
+ * @param {typeof fetch} [fetchFn]
+ * @returns {Promise<{ status: string, english?: string }>} `status` is "ok", or says why there is no translation. Never throws.
+ */
+export async function translateQuestion(service, question, fetchFn = fetch) {
+  try {
+    const res = await fetchFn(new URL('/translate', service), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question }),
+      signal: AbortSignal.timeout(TRANSLATE_TIMEOUT_MS),
+    });
+    const { status, english } = await res.json();
+    if (status === 'ok' && typeof english === 'string') return { status, english };
+    return { status: typeof status === 'string' && status !== 'ok' ? status : 'unreachable' };
+  } catch {
+    return { status: 'unreachable' };
+  }
+}
+
+/**
+ * @param {string} service address of the answer service
+ * @param {{ question: string, english?: string, chunks: { key: string }[], previous: string[], about?: string[], topic?: string | null }} input
  * @param {typeof fetch} [fetchFn]
  * @returns {Promise<{ status: string, outcome?: string, answer?: string, sources?: object[], suggestion?: string }>}
  *   the service's reply; `status` is "answer", or says why there is none. Never throws.
  */
-export async function askService(service, { question, chunks, previous, about = [], topic }, fetchFn = fetch) {
+export async function askService(service, { question, english, chunks, previous, about = [], topic }, fetchFn = fetch) {
   try {
     const res = await fetchFn(new URL('/ask', service), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question, passages: chunks.map((c) => c.key), previous, about, topic }),
+      body: JSON.stringify({ question, english, passages: chunks.map((c) => c.key), previous, about, topic }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const reply = await res.json();

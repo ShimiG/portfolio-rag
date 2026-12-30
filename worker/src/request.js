@@ -1,5 +1,6 @@
 /** Reads and checks what the browser sent. */
 import { PROJECTS, RETRIEVAL, TOPICS } from '../../config.js';
+import { isHebrew } from '../../src/language.js';
 import { LIMITS } from './limits.js';
 import { MODELS } from './models.js';
 
@@ -23,6 +24,29 @@ async function readBody(request) {
   return new Blob(chunks).text();
 }
 
+/**
+ * @param {Request} request
+ * @returns {Promise<object | null>} the JSON in the body, or null when it is not usable
+ */
+async function readJson(request) {
+  const body = await readBody(request);
+  if (body === null) return null;
+  try {
+    return JSON.parse(body);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {Request} request
+ * @returns {Promise<string | null>} a question in Hebrew, or null
+ */
+export async function readHebrewQuestion(request) {
+  const question = asQuestion((await readJson(request))?.question);
+  return question !== null && isHebrew(question) ? question : null;
+}
+
 /** @returns {string | null} the trimmed question, or null when it is not one */
 function asQuestion(value) {
   const question = typeof value === 'string' ? value.trim() : '';
@@ -31,19 +55,14 @@ function asQuestion(value) {
 
 /**
  * @param {Request} request
- * @returns {Promise<{ question: string, passages: string[], previous: string[], about: string[], model?: string, topic: string | null, test: boolean } | null>} null when anything is wrong with it
+ * @returns {Promise<{ question: string, english?: string, passages: string[], previous: string[], about: string[], model?: string, topic: string | null, test: boolean } | null>} null when anything is wrong with it
  */
 export async function readQuestion(request) {
-  const body = await readBody(request);
-  if (body === null) return null;
-  let data;
-  try {
-    data = JSON.parse(body);
-  } catch {
-    return null;
-  }
+  const data = await readJson(request);
   const question = asQuestion(data?.question);
   if (question === null) return null;
+  // The translation the browser searched with, for a question in Hebrew.
+  const english = isHebrew(question) ? (asQuestion(data.english) ?? undefined) : undefined;
   const passages = data.passages;
   if (!Array.isArray(passages) || passages.length === 0 || passages.length > LIMITS.maxPassages) return null;
   // Keys go into an address, so nothing but a key may pass.
@@ -64,5 +83,5 @@ export async function readQuestion(request) {
   // was open during an update, is no reason to refuse the question.
   const topic = TOPICS.find((t) => t.id === data.topic)?.id ?? null;
   // `test` marks the answer tests, which the statistics leave out.
-  return { question, passages: [...new Set(passages)], previous: earlier, about, model, topic, test: data.test === true };
+  return { question, english, passages: [...new Set(passages)], previous: earlier, about, model, topic, test: data.test === true };
 }

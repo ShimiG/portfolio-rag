@@ -33,7 +33,7 @@ Portfolio RAG chatbot has these limitations, as measured or stated in its README
 - Search quality was measured on 60 answerable questions. The right passage is among the eight sent to the AI model for 93% of them (measured on 2026-12-30).
 - The topic model learned from only 220 example questions and is sometimes wrong, so it only nudges the search.
 - The first time the panel opens, the browser downloads about 60 MB before compression: the model (33 MB), the ONNX runtime (26 MB) and the index. Later visits use the browser cache.
-- The search understands English only.
+- The documents are in English. Questions in Hebrew are translated by the AI model first, so they take longer and need the AI to be available. Other languages are not supported.
 - The index is rebuilt on a push or once a week, so documentation changes in other repositories can take up to a week to appear. Recent commits are read live.
 - Questions are limited to 300 characters.
 - The standalone HTML copy of the portfolio shows the button, but search works only on the live site.
