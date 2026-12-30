@@ -135,6 +135,7 @@ h2 { margin: 0; font-weight: 800; font-size: 1.3125rem; line-height: 1.2; letter
 .number { position: relative; }
 .sources { font-size: 0.9375rem; line-height: 1.375rem; }
 .sources a { padding-top: 0.1em; }
+.live { display: inline-block; padding: 0.1em 0.5em 0; border: 2px solid var(--route); border-radius: 999px; font-size: 0.75rem; font-weight: 700; line-height: 1.125rem; white-space: nowrap; }
 .passages li { padding-bottom: 1.25rem; }
 .stop-text { min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
 .project { font-size: 0.875rem; font-weight: 600; line-height: 1.375rem; color: var(--c-muted); }

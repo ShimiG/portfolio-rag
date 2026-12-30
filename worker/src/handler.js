@@ -3,7 +3,8 @@
  *
  * The browser has already searched, and sends the keys of the best passages.
  * Their text is loaded from the published site, never taken from the request,
- * so the service only ever works on Shimi's own documents.
+ * so the service only ever works on Shimi's own documents. A question about
+ * recent activity also gets live data from GitHub (see live-activity.js).
  *
  * Every reply is JSON with a `status`; "answer" carries an answer. The chat shows passages for any status
  * other than an answer, so a failure here never leaves a visitor with nothing.
@@ -13,6 +14,7 @@
 import { PROJECTS } from '../../config.js';
 import { createProjectMatcher } from '../../src/project-focus.js';
 import { answer } from './answer.js';
+import { LIVE_TOPIC, recentActivity } from './live-activity.js';
 import { readQuestion } from './request.js';
 import { handleStats } from './stats.js';
 
@@ -41,9 +43,9 @@ async function loadPassages(keys, site, fetchFn) {
 
 /**
  * @param {Request} request
- * @param {{ ALLOWED_ORIGIN: string, SITE: string, STATS_PASSWORD?: string }} env
+ * @param {{ ALLOWED_ORIGIN: string, SITE: string, STATS_PASSWORD?: string, GITHUB_MCP_TOKEN?: string }} env
  * @param {object} services
- * @param {{ admit: (visitor: string) => Promise<string>, record: (entry: object) => Promise<void>, stats: (days: number) => Promise<object> }} services.usage
+ * @param {{ admit: (visitor: string) => Promise<string>, record: (entry: object) => Promise<void>, stats: (days: number) => Promise<object>, recentLive: Function, keepLive: Function }} services.usage
  * @param {{ run: Function }} services.ai the Workers AI binding
  * @param {(promise: Promise<unknown>) => void} services.waitUntil keeps work going after the reply
  * @param {typeof fetch} [services.fetchFn]
@@ -73,20 +75,29 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
   const decision = await usage.admit(request.headers.get('cf-connecting-ip') ?? 'unknown');
   if (decision !== 'ok') return reply(429, { status: decision });
 
-  const passages = await loadPassages(input.passages, env.SITE, fetchFn);
-  const { reply: result, ...cost } = passages.length > 0 ? await answer({ ...input, passages }, ai) : { reply: null };
+  const projects = findProjects(input.question);
+  const live = async () => {
+    if (input.topic !== LIVE_TOPIC) return { status: null, passages: [] };
+    // "And what changed lately?" is about the project of an earlier question.
+    const about = [input.question, ...input.previous.toReversed()].map(findProjects).find((ids) => ids.length > 0) ?? [];
+    return recentActivity(about, { token: env.GITHUB_MCP_TOKEN, usage, fetchFn });
+  };
+  const [documents, activity] = await Promise.all([loadPassages(input.passages, env.SITE, fetchFn), live()]);
+  // Live data first; the documents stay, and carry the answer without it.
+  const passages = [...activity.passages, ...documents];
+  const { reply: result, ...cost } = passages.length > 0 ? await answer({ ...input, passages, liveMissing: ['failed', 'off'].includes(activity.status) }, ai) : { reply: null };
   const outcome = result?.outcome ?? (passages.length > 0 ? 'model-failed' : 'no-passages');
 
   // A failed record must not cost the visitor the reply.
-  const entry = { outcome, projects: findProjects(input.question), topic: input.topic, ms: Date.now() - started, test: input.test, ...cost };
+  const entry = { outcome, projects, topic: input.topic, live: activity.status, ms: Date.now() - started, test: input.test, ...cost };
   // The only case in which a question's text is kept (see unansweredDays).
   if (outcome === 'not-covered' && !input.test) entry.question = input.question;
   waitUntil(usage.record(entry).catch((err) => console.error('usage not recorded', err)));
 
   if (!result) return reply(200, { status: outcome });
   const sources = result.used.map((i) => {
-    const { key, projectName, section, sourceUrl } = passages[i];
-    return { key, projectName, section, sourceUrl };
+    const { key, projectName, section, sourceUrl, live: isLive } = passages[i];
+    return { key, projectName, section, sourceUrl, ...(isLive && { live: true }) };
   });
   return reply(200, { status: 'answer', outcome, answer: result.answer, sources });
 }

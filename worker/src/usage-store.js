@@ -13,6 +13,8 @@ const LAUNCH = '2026-12-29T12:52:00.000Z';
 /** Share of the daily limit from which a day counts as busy. */
 const BUSY = 0.7;
 const MAX_LISTED = 100;
+/** Live data from GitHub is used again for this long. */
+const LIVE_FOR = 15 * MINUTE;
 
 /** @param {number} now milliseconds */
 export const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
@@ -39,10 +41,14 @@ export function createUsageStore(sql, limits = LIMITS) {
   const columns = sql.exec('PRAGMA table_info(questions)').toArray();
   if (!columns.some((c) => c.name === 'test')) sql.exec('ALTER TABLE questions ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
   if (!columns.some((c) => c.name === 'topic')) sql.exec('ALTER TABLE questions ADD COLUMN topic TEXT');
+  if (!columns.some((c) => c.name === 'live')) sql.exec('ALTER TABLE questions ADD COLUMN live TEXT');
 
   // Questions the documents do not cover: they show what is missing. Not
   // linked to the table above.
   sql.exec('CREATE TABLE IF NOT EXISTS unanswered (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, question TEXT NOT NULL)');
+
+  // The last reply from GitHub per project, public data only.
+  sql.exec('CREATE TABLE IF NOT EXISTS live (key TEXT PRIMARY KEY, at INTEGER NOT NULL, value TEXT NOT NULL)');
 
   // Visitor -> times of recent questions. Kept in memory only.
   const recent = new Map();
@@ -74,10 +80,10 @@ export function createUsageStore(sql, limits = LIMITS) {
     return counted.length > 0 ? 'ok' : 'daily-limit';
   }
 
-  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number, test?: boolean, topic?: string | null, question?: string }} entry */
-  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null, test = false, topic = null, question }, now) {
+  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number, test?: boolean, topic?: string | null, live?: string | null, question?: string }} entry */
+  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null, test = false, topic = null, live = null, question }, now) {
     sql.exec(
-      'INSERT INTO questions (at, outcome, projects, ms, model, tokens_in, tokens_out, test, topic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO questions (at, outcome, projects, ms, model, tokens_in, tokens_out, test, topic, live) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       new Date(now).toISOString(),
       outcome,
       projects.join(','),
@@ -87,8 +93,24 @@ export function createUsageStore(sql, limits = LIMITS) {
       tokensOut,
       test ? 1 : 0,
       topic,
+      live,
     );
     if (question !== undefined) sql.exec('INSERT INTO unanswered (at, question) VALUES (?, ?)', now, question);
+  }
+
+  /** @returns {Record<string, { at: number, value: string }>} the kept replies that are still recent */
+  function recentLive(keys, now) {
+    const kept = {};
+    for (const key of keys) {
+      const [row] = sql.exec('SELECT at, value FROM live WHERE key = ? AND at > ?', key, now - LIVE_FOR).toArray();
+      if (row) kept[key] = { at: row.at, value: row.value };
+    }
+    return kept;
+  }
+
+  /** @param {Record<string, string>} entries */
+  function keepLive(entries, now) {
+    for (const [key, value] of Object.entries(entries)) sql.exec('INSERT OR REPLACE INTO live (key, at, value) VALUES (?, ?, ?)', key, now, value);
   }
 
   const keep = limits.unansweredDays * DAY;
@@ -137,6 +159,7 @@ export function createUsageStore(sql, limits = LIMITS) {
       outcomes: grouped('outcome'),
       projects,
       topics: grouped('topic', 'AND topic IS NOT NULL'),
+      live: grouped('live', 'AND live IS NOT NULL'),
       models: grouped('model', 'AND model IS NOT NULL'),
       speed: total === 0 ? { median: null, slow: null } : { median: msAt(0.5), slow: msAt(0.9) },
       today: {
@@ -150,5 +173,5 @@ export function createUsageStore(sql, limits = LIMITS) {
     };
   }
 
-  return { admit, record, stats, purge, nextPurge };
+  return { admit, record, recentLive, keepLive, stats, purge, nextPurge };
 }

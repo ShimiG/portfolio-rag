@@ -86,7 +86,7 @@ test('answers from the passages on the site and records the question without its
   assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
   const [{ ms, ...entry }] = r.recorded;
   assert.ok(ms >= 0);
-  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], topic: null, test: false, model: ATTEMPTS[0], tokensIn: 100, tokensOut: 20 });
+  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], topic: null, live: null, test: false, model: ATTEMPTS[0], tokensIn: 100, tokensOut: 20 });
 });
 
 test('passages from an outdated page are reported, not guessed', async () => {

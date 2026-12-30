@@ -29,6 +29,33 @@
       ]
     },
     {
+      "id": "activity",
+      "name": "Recent activity",
+      "covers": "What was changed, committed or worked on lately, and when.",
+      "examples": [
+        "What did Shimi work on this week?",
+        "What are the latest changes to Music Manager?",
+        "show me the newest commits",
+        "When was the last commit to Job Agents?",
+        "what's new in is it real",
+        "Which project was updated most recently?",
+        "Has anything changed in the last few days?",
+        "What is Shimi coding right now?",
+        "last update of the linkedin post pipeline?",
+        "What was added to readme-autoupdate this month?",
+        "Is there any recent activity on GitHub?",
+        "what happened in the repo yesterday",
+        "what is shimi busy with these days",
+        "What were the most recent fixes?",
+        "Which repository is the most active at the moment?",
+        "summarise the recent development work",
+        "What did you change in the chatbot lately?",
+        "when did you last push code",
+        "Show recent GitHub activity for Music Manager",
+        "What new features were added recently?"
+      ]
+    },
+    {
       "id": "setup",
       "name": "Setup and running it",
       "covers": "Installing, configuring, running or building it yourself.",

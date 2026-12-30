@@ -91,6 +91,20 @@
         { "question": "why not to hire Shimi?", "topic": "fit" },
         { "question": "what's up bro?", "topic": "small-talk" }
       ]
+    },
+    {
+      "name": "Recent activity questions",
+      "note": "Written together with the examples for this topic and by the same author, so they are easier than what visitors will ask.",
+      "questions": [
+        { "question": "What has Shimi been working on lately?", "topic": "activity" },
+        { "question": "What changed recently in Job Agents?", "topic": "activity" },
+        { "question": "When was Is It Real? last updated?", "topic": "activity" },
+        { "question": "Any recent commits?", "topic": "activity" },
+        { "question": "is the linkedin pipeline still being worked on or did the updates stop", "topic": "activity" },
+        { "question": "Which project got the latest update?", "topic": "activity" },
+        { "question": "tell me about the last thing shimi pushed", "topic": "activity" },
+        { "question": "What is new in Music Manager since last week?", "topic": "activity" }
+      ]
     }
   ]
 }

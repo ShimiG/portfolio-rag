@@ -1,6 +1,6 @@
 # Portfolio RAG chatbot
 
-A chatbot for Shimi's portfolio site. A visitor asks a question about Shimi or one of the projects. The browser searches Shimi's profile and the project documentation, and an AI model writes a short answer from the best passages, with links to the sources. When the model has no answer to give, the chat shows the passages themselves.
+A chatbot for Shimi's portfolio site. A visitor asks a question about Shimi or one of the projects. The browser searches Shimi's profile and the project documentation, and an AI model writes a short answer from the best passages, with links to the sources. For a question about recent work it also reads live data from GitHub, through GitHub's MCP server. When the model has no answer to give, the chat shows the passages themselves.
 
 Status: live at https://shimig.github.io/portfolio-rag/ and on the [portfolio page](https://shimig.github.io/portfolio-html/).
 
@@ -170,9 +170,9 @@ The latest numbers come from the build on GitHub, which makes the published inde
 
 ## Topic model
 
-A small model, trained in this repository, that recognises what a question is about. It is trained and measured on every build, and used in two places: the search ranks sections that fit the topic a little higher, and the statistics page counts the topics visitors ask about.
+A small model, trained in this repository, that recognises what a question is about. It is trained and measured on every build, and used in three places: the search ranks sections that fit the topic a little higher, a question about recent activity gets [live data from GitHub](#live-data-from-github-mcp), and the statistics page counts the topics visitors ask about.
 
-There are ten topics: project status, setup, how it works, services and data, AI in development, background, hiring fit, contact, small talk and off-topic. `topics/examples.json` says what each covers and holds 20 labelled example questions per topic.
+There are eleven topics: project status, recent activity, setup, how it works, services and data, AI in development, background, hiring fit, contact, small talk and off-topic. `topics/examples.json` says what each covers and holds 20 labelled example questions per topic.
 
 1. The project names in a question are replaced by "the project", so the model learns what is asked and not about which project.
 2. The embedding model turns the question into 384 numbers, as it does for the search.
@@ -180,14 +180,14 @@ There are ten topics: project status, setup, how it works, services and data, AI
 
 | Decision | Why | Rejected alternative |
 | --- | --- | --- |
-| Softmax regression on existing embeddings | The embedding model already understands language, so 200 examples are enough. Training takes seconds and the result is 20 KB. | A neural network or a fine-tuned language model. They need far more examples. |
+| Softmax regression on existing embeddings | The embedding model already understands language, so 220 examples are enough. Training takes seconds and the result is 22 KB. | A neural network or a fine-tuned language model. They need far more examples. |
 | Written in JavaScript, about 30 lines | Runs in the existing build, and every step can be read. | Python with scikit-learn. A second toolchain for the same calculation. |
 | Mask project names | Cross-validation: 80% with, 77% without. | The question as typed. |
 | Weight decay 0.003 | Best of three values in cross-validation. It keeps the model from learning 20 examples by heart. | No decay. |
 
-Result on 2026-12-30: 80% in cross-validation on the examples, and 91% (69 of 76) on the test questions in `topics/test-questions.json`. Always guessing the most common topic would give 21%.
+Result on 2026-12-30: 80% in cross-validation on the examples, and 89% (75 of 84) on the test questions in `topics/test-questions.json`. Always guessing the most common topic would give 21%.
 
-Read the 91% with care. The examples were written by someone who had already seen the test questions, and an earlier trial on Shimi's questions led to the hiring fit topic. No test question is among the examples (a unit test checks this), but only new questions can give a fully fair score. Probabilities are often low, because 20 examples per topic is little, so the model should nudge and not decide.
+Read the 89% with care. The examples were written by someone who had already seen the test questions, and an earlier trial on Shimi's questions led to the hiring fit topic. The recent activity topic came later, and its 8 test questions were written together with its examples (7 of 8 right). No test question is among the examples (a unit test checks this), but only new questions can give a fully fair score. Probabilities are often low, because 20 examples per topic is little, so the model should nudge and not decide.
 
 The build stops if the accuracy on the test questions is below 80%.
 
@@ -295,15 +295,31 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 | Limits and usage in one Durable Object | It handles requests one at a time, so the daily limit is exact everywhere. It is created by the first deploy, while a D1 database would have to be set up by hand and needs wider deployment permissions. |
 | 250 questions a day, 10 a minute per visitor | Stays inside the free AI allowance and stops one visitor from using it up. Set in `worker/src/limits.js`. |
 
-**Stored per question:** time, outcome, projects named, topic, duration, model and tokens. The text of a question is kept only when the documents do not cover it, to show what is missing. It is stored apart from the rest and deleted after 30 days. The IP address is never stored; it is held in memory for a minute to apply the limit.
+**Stored per question:** time, outcome, projects named, topic, whether live data was read, duration, model and tokens. The text of a question is kept only when the documents do not cover it, to show what is missing. It is stored apart from the rest and deleted after 30 days. The IP address is never stored; it is held in memory for a minute to apply the limit.
 
 **Setup, once:** in the Cloudflare dashboard, go to Workers & Pages, create an application by importing this repository, name it `portfolio-rag`, and set the root directory to `worker`. The deploy command stays `npx wrangler deploy`. Cloudflare also builds a preview of each pull request; the empty `previews` block in `wrangler.jsonc` gives it no AI and no allowed origin, so it uses none of the AI allowance and refuses every question. Cloudflare then deploys each push to `main`, and no Cloudflare token is stored in GitHub.
 
 The "Cloudflare Workers and Pages" GitHub app must have access to this repository (GitHub, Settings, Applications). Without it, Cloudflare may build once and then never hear about later pushes, so the Worker stays on old code. The deploy log shows which code is live: it lists an `AI` binding once the version with the model is deployed.
 
+### Live data from GitHub (MCP)
+
+The index is rebuilt once a week, so the documents cannot say what happened yesterday. When the topic model says that a question is about recent activity, the Worker asks [GitHub's MCP server](https://github.com/github/github-mcp-server) and gives the result to the AI model as extra numbered passages. An answer that uses them shows "Live from GitHub" next to the source.
+
+| Decision | Why | Rejected alternative |
+| --- | --- | --- |
+| GitHub's own MCP server | It fills a real gap, is free, and reads only what is public anyway. | DeepWiki: no token needed, but its replies are AI text nobody checked. A calendar: too private for a public chat. |
+| The code chooses the tool, not the AI model | `list_commits` and `get_latest_release`, for the six projects in `config.js`. A visitor cannot make the bot call anything else, and no extra AI call is needed. | Letting the model pick from GitHub's tools. |
+| A small client, `worker/src/mcp-client.js` | MCP 2026-07-28 needs no handshake, so one tool call is one request. The official TypeScript client took about 31 ms of processing time on its first call in a test; the free plan stops a request after 10 ms. | The official client. Better if the bot ever needs more of the protocol. |
+| 3 seconds, then the documents | The chat must work when GitHub does not. The model is told that live data is missing, so it can say so. | Waiting, or an error message. |
+| Results kept for 15 minutes | Repeated questions are faster and do not use up GitHub's limits. | Asking every time. |
+
+With a project named, the passage holds its newest commits and its latest release. Otherwise it holds the newest commits of every project, and is used only when all six could be read, because "the latest change" would be wrong with one missing. Merge commits are left out.
+
+**The token.** GitHub's server needs one even for public data. It is a fine-grained token limited to read-only access to public repositories, stored in Cloudflare as the secret `GITHUB_MCP_TOKEN` (Settings, Variables and Secrets) and never in this repository. The visitor's question is not sent to GitHub. Without the token, or when it expires, the bot answers from the documents, and the statistics page shows it under "Live data from GitHub".
+
 ### Statistics page
 
-`GET /stats` on the Worker shows questions per day, outcomes, topics, projects named, reply time, the share of today's limits used, and the questions the documents do not cover. It points out when the bot reached 70% of its daily limit on three days of the last week, which is the moment to consider a paid plan. The answer tests mark their questions with `test`, so they do not count, except in today's limits.
+`GET /stats` on the Worker shows questions per day, outcomes, topics, live lookups on GitHub, projects named, reply time, the share of today's limits used, and the questions the documents do not cover. It points out when the bot reached 70% of its daily limit on three days of the last week, which is the moment to consider a paid plan. The answer tests mark their questions with `test`, so they do not count, except in today's limits.
 
 It is behind a password (any user name works). In the Cloudflare dashboard, open the `portfolio-rag` Worker, Settings, Variables and Secrets, and add `STATS_PASSWORD` with the type Secret: a random one of at least 20 characters. Until then the page stays closed. The page runs no scripts, because it shows text that strangers typed.
 
