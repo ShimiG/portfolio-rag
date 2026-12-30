@@ -133,7 +133,11 @@ async function topicModelFor(embedder) {
  * so project focus and duplicate collapsing are part of what is measured.
  */
 export async function evaluate(modelKey, chunking, questions, settings = RETRIEVAL) {
-  const { model, index } = await indexFor(modelKey, chunking);
+  return evaluateIndex(await indexFor(modelKey, chunking), questions, settings);
+}
+
+/** The same for an index that is already built, to compare search settings. */
+async function evaluateIndex({ model, index }, questions, settings) {
   const embedder = await embedderFor(model);
   const retriever = createRetriever({ index, embedder, projects: PROJECTS, settings, topicModel: await topicModelFor(embedder), topics: TOPICS });
   const results = [];
@@ -218,8 +222,14 @@ async function main() {
   };
   const threshold = values.threshold ? Number(values.threshold) : RETRIEVAL.threshold;
   const settings = { ...RETRIEVAL, threshold, projectFocus: values.focus ?? RETRIEVAL.projectFocus, topicBoost: Number(values['topic-boost'] ?? RETRIEVAL.topicBoost) };
-  const run = await evaluate(key, chunking, questions, settings);
+  const built = await indexFor(key, chunking);
+  const run = await evaluateIndex(built, questions, settings);
   const s = printReport(`${key}, chunk ${chunking.maxTokens}, overlap ${chunking.overlap}, focus ${settings.projectFocus}`, run, threshold, questions);
+  if (settings.topicBoost > 0) {
+    // Shows on every build whether the topic model still helps.
+    const without = summarize((await evaluateIndex(built, questions, { ...settings, topicBoost: 0 })).results, threshold);
+    console.log(`  without the topic model: ${KS.map((k) => `recall@${k} ${pct(without.recall[k])}`).join('  ')}  MRR ${without.mrr.toFixed(3)}`);
+  }
   if (values['min-recall'] && s.recall[5] < Number(values['min-recall'])) {
     console.error(`recall@5 ${pct(s.recall[5])} is below the agreed minimum ${pct(Number(values['min-recall']))}`);
     process.exit(1);
