@@ -1,7 +1,7 @@
 /**
  * Query-time retrieval, in the visitor's browser:
- * question -> embed -> score every chunk -> project focus -> collapse
- * duplicates -> top k -> threshold.
+ * question -> embed -> score every chunk -> topic nudge -> project focus ->
+ * collapse duplicates -> top k -> threshold.
  *
  * `retrieve(question)` is the only thing the UI calls. A later version can
  * add an `answer(question, chunks)` step on top of it without changing it.
@@ -55,12 +55,17 @@ export function isNearDuplicate(a, b) {
  * @param {{ embedQuery: (q: string) => Promise<Float32Array>, model: object }} options.embedder
  * @param {object[]} options.projects entries of PROJECTS in config.js
  * @param {object} options.settings RETRIEVAL in config.js
+ * @param {{ classify: (q: string) => Promise<{ topic: string, probability: number }[]> } | null} [options.topicModel]
+ *   see topic-model.js; without it the search works on similarity alone
+ * @param {{ id: string, sections: string[] }[]} [options.topics] TOPICS in config.js
  */
-export function createRetriever({ index, embedder, projects, settings }) {
+export function createRetriever({ index, embedder, projects, settings, topicModel = null, topics = [] }) {
   assertCompatible(index, embedder.model);
   const vectors = decodeVectors(index.vectors, index.count, index.dimension);
   const findProjects = createProjectMatcher(projects);
   const nameOf = new Map(projects.map((p) => [p.id, p.name]));
+  // Topic -> positions of the chunks in its sections.
+  const chunksOf = new Map(topics.map((t) => [t.id, [...index.chunks.keys()].filter((i) => t.sections.includes(index.chunks[i].section))]));
 
   /** The project a follow-up question refers to: the last one the visitor named. */
   function projectReferredTo(question, previous) {
@@ -72,13 +77,14 @@ export function createRetriever({ index, embedder, projects, settings }) {
    * @param {string} question
    * @param {{ k?: number, previous?: string[] }} [options] `previous`: the
    *   visitor's earlier questions, oldest first, to understand a follow-up
-   * @returns {Promise<{ status: 'ok' | 'not-found' | 'empty' | 'too-long', focus: string[], results: { chunk: object, score: number }[] }>}
-   *   results are ordered best first; show them only when status is 'ok'
+   * @returns {Promise<{ status: 'ok' | 'not-found' | 'empty' | 'too-long', focus: string[], topic: string | null, results: { chunk: object, score: number }[] }>}
+   *   results are ordered best first; show them only when status is 'ok'.
+   *   `topic` is the most likely one, `score` the plain similarity
    */
   async function retrieve(question, { k = settings.topK, previous = [] } = {}) {
     const q = question.trim();
-    if (q === '') return { status: 'empty', focus: [], results: [] };
-    if (q.length > settings.maxQuestionLength) return { status: 'too-long', focus: [], results: [] };
+    if (q === '') return { status: 'empty', focus: [], topic: null, results: [] };
+    if (q.length > settings.maxQuestionLength) return { status: 'too-long', focus: [], topic: null, results: [] };
 
     const named = findProjects(q);
     const focus = named.length > 0 ? named : projectReferredTo(q, previous);
@@ -90,9 +96,15 @@ export function createRetriever({ index, embedder, projects, settings }) {
     else if (named.length === 0) query = `${focus.map((id) => nameOf.get(id)).join(', ')}: ${q}`;
     const scores = scoreAll(await embedder.embedQuery(query), vectors, index.dimension);
     const inFocus = (i) => focus.includes(index.chunks[i].projectId) || ALWAYS_IN_FOCUS.has(index.chunks[i].projectId);
-    let ranking = scores;
+    const ranking = Float32Array.from(scores);
+    // A nudge in proportion to how sure the model is, never a filter: a wrong
+    // topic then costs a place or two, not the answer.
+    const likely = topicModel ? await topicModel.classify(q) : [];
+    for (const { topic, probability } of likely) {
+      for (const i of chunksOf.get(topic) ?? []) ranking[i] += (settings.topicBoost ?? 0) * probability;
+    }
     if (focus.length > 0 && settings.projectFocus === 'boost') {
-      ranking = scores.map((s, i) => (inFocus(i) ? s + settings.focusBoost : s));
+      for (const i of ranking.keys()) if (inFocus(i)) ranking[i] += settings.focusBoost;
     }
     let candidates = topK(ranking, index.count);
     if (focus.length > 0 && settings.projectFocus === 'filter') candidates = candidates.filter(inFocus);
@@ -109,7 +121,7 @@ export function createRetriever({ index, embedder, projects, settings }) {
     // enough, the UI shows a not-found message instead of the results.
     // Results are still returned, for the eval and for debugging.
     const best = results.length > 0 ? Math.max(...results.map((r) => r.score)) : -1;
-    return { status: best >= settings.threshold ? 'ok' : 'not-found', focus, results };
+    return { status: best >= settings.threshold ? 'ok' : 'not-found', focus, topic: likely[0]?.topic ?? null, results };
   }
 
   return { retrieve };

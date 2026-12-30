@@ -100,3 +100,25 @@ test('a follow-up question keeps the project the visitor named before', async ()
   assert.deepEqual((await r.retrieve('What did Shimi study?', { previous })).focus, []);
   assert.deepEqual((await r.retrieve('Does it use MCP?')).focus, []);
 });
+
+test('the topic nudges sections that fit it, in proportion to its probability', async () => {
+  const topics = [{ id: 'about', sections: ['Overview'] }, { id: 'other', sections: [] }];
+  const search = async (probability, topicBoost) => {
+    const topicModel = { classify: async () => [{ topic: 'about', probability }, { topic: 'other', probability: 1 - probability }] };
+    return createRetriever({ index: makeIndex(entries), embedder, projects, settings: { ...settings, topicBoost }, topicModel, topics }).retrieve('q:50');
+  };
+  // At 50 degrees g1 (30) is closer than b2 (90), the only Overview.
+  const plain = await search(0.9, 0);
+  assert.equal(plain.results[0].chunk.id, 'g1');
+  assert.equal(plain.topic, 'about');
+  const nudged = await search(0.9, 0.3);
+  assert.equal(nudged.results[0].chunk.id, 'b2');
+  // The threshold judges similarity, so the nudge must not change the score.
+  assert.ok(Math.abs(nudged.results[0].score - Math.cos((40 * Math.PI) / 180)) < 1e-6);
+  assert.equal((await search(0.1, 0.3)).results[0].chunk.id, 'g1');
+});
+
+test('without a topic model the topic is unknown', async () => {
+  const r = createRetriever({ index: makeIndex(entries), embedder, projects, settings });
+  assert.equal((await r.retrieve('q:0')).topic, null);
+});

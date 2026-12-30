@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createProjectMasker, createTopicModel, softmax } from '../src/topic-model.js';
 import { crossValidate, predict, train } from '../scripts/train-topics.js';
 import { encodeVectors } from '../src/index-format.js';
-import { PROJECTS } from '../config.js';
+import { PROJECTS, TOPICS } from '../config.js';
 
 const read = (file) => JSON.parse(fs.readFileSync(new URL(`../topics/${file}`, import.meta.url), 'utf8'));
 const { topics } = read('examples.json');
@@ -67,4 +67,8 @@ test('no test question is used for training, and every topic has examples and te
     assert.ok(own.length >= 20, `${id} has too few examples`);
     assert.ok(tests.some((t) => t.topic === id), `${id} is not tested`);
   }
+});
+
+test('the configured topics are the trained ones, in the same order', () => {
+  assert.deepEqual(TOPICS.map(({ id, name }) => ({ id, name })), topics.map(({ id, name }) => ({ id, name })));
 });

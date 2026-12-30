@@ -14,17 +14,17 @@ const LINKEDIN = 'https://www.linkedin.com/in/shimi-goldshlak/';
 
 /**
  * @param {string} service address of the answer service
- * @param {{ question: string, chunks: { key: string }[], previous: string[] }} input
+ * @param {{ question: string, chunks: { key: string }[], previous: string[], topic?: string | null }} input
  * @param {typeof fetch} [fetchFn]
  * @returns {Promise<{ status: string, outcome?: string, answer?: string, sources?: object[] }>}
  *   the service's reply; `status` is "answer", or says why there is none. Never throws.
  */
-export async function askService(service, { question, chunks, previous }, fetchFn = fetch) {
+export async function askService(service, { question, chunks, previous, topic }, fetchFn = fetch) {
   try {
     const res = await fetchFn(new URL('/ask', service), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question, passages: chunks.map((c) => c.key), previous }),
+      body: JSON.stringify({ question, passages: chunks.map((c) => c.key), previous, topic }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const reply = await res.json();

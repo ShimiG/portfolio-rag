@@ -67,7 +67,7 @@ Only documentation is indexed, never source code. Each project's include list in
 
 The portfolio page contributes only a short overview per project (description, pipeline and stack). Its design-choice bullets are left out because the READMEs already cover them, and indexing both would fill the results with the same fact twice.
 
-Hand-written documents in `corpus/overview/` are indexed only after Shimi approves them, by adding the file name to `APPROVED_OVERVIEWS` in `config.js`. An unlisted file is reported and skipped. `about-me.md` holds the profile (work, skills, education, contact links); private contact details stay out of it because everything indexed is public. Its passages carry the header "About Shimi".
+Hand-written documents in `corpus/overview/` are indexed only after Shimi approves them, by adding the file name to `APPROVED_OVERVIEWS` in `config.js`. An unlisted file is reported and skipped. `project-ideas.md` tells why Shimi built each project. `about-me.md` holds the profile (work, skills, education, contact links); private contact details stay out of it because everything indexed is public. Its passages carry the header "About Shimi".
 
 Sources are fetched with shallow, sparse git clones of public repositories, so the build needs no access token.
 
@@ -104,7 +104,7 @@ With the chosen settings the index has a little over 400 chunks and is about 1.3
 
 ## Evaluation
 
-`eval/questions.json` holds 63 questions: for every project, "Does it connect to any external MCP services?", "Is it deployed? Can people use it?" and "Did AI just build it?"; questions taken from each README; questions about Shimi's background and way of working; and 6 questions that nothing in the corpus answers, to test the "not found" threshold. Each question names its expected chunks by project and section, not chunk id, so the questions survive re-chunking. A question whose answer is not documented yet can be marked `pending`, which leaves it out of the score.
+`eval/questions.json` holds 66 questions: for every project, "Does it connect to any external MCP services?", "Is it deployed? Can people use it?" and "Did AI just build it?"; questions taken from each README; questions about Shimi's background, way of working and project ideas; and 6 questions that nothing in the corpus answers, to test the "not found" threshold. Each question names its expected chunks by project and section, not chunk id, so the questions survive re-chunking. A question whose answer is not documented yet can be marked `pending`, which leaves it out of the score.
 
 - **recall@k**: share of answerable questions with at least one expected chunk in the top k.
 - **MRR**: mean of 1 / rank of the first expected chunk (0 if not in the top 10).
@@ -133,7 +133,7 @@ With the chosen settings the index has a little over 400 chunks and is about 1.3
 
 - **Model: bge-small-en-v1.5.** It and MiniLM reach the same recall@5 (80 to 85%). MiniLM's best MRR (0.747 at 128 tokens) needs 1,095 chunks, more than the 1,000 planned, a 2.9 MB index, and passages of about one paragraph, too short to read well as an answer. bge-small also separates answerable from unanswerable questions more clearly: the gap between them is 0.038 against 0.026 for MiniLM at its best and 0.003 at 200 tokens.
 - **Chunk size 400, overlap 20%.** The highest recall@5 (85%), the fewest chunks (395) and the smallest index. At 400 tokens a whole 250-word FAQ section fits in one chunk, which is what the FAQ standard is designed for.
-- **Threshold 0.67.** Midway between the lowest best score of an answerable question (0.674, "What did Shimi study?") and the highest of an unanswerable one (0.657, "Is Shimi married?"). It was 0.68 on the first corpus and 0.66 before the profile was added; new documents move the scores, so it is recalibrated each time. Any question that names Shimi scores fairly high against the profile, so an unanswerable personal question can still return profile passages. The margin is small and rests on 6 unanswerable questions, so recheck it when documents or questions are added.
+- **Threshold 0.66.** The value with the fewest wrong calls: one. "Is Shimi married?", which nothing answers, scores 0.668, just above "who came up with the project ideas?" at 0.661, so no threshold gets both right. It was 0.68 on the first corpus, then 0.66 and 0.67; new documents move the scores, so it is recalibrated each time. Any question that names Shimi scores fairly high against the profile. The threshold matters only when there is no AI answer, because the AI model sees the passages either way and judges for itself.
 - **k: retrieve 5, show 3.** recall@5 is 85% against 75% at 3; the extra two are kept for project focus and duplicate removal. The language model gets 8 passages (`RETRIEVAL.answerK`), because the eval finds an expected passage for 95% of the questions in the top 8, against 88% in the top 5.
 
 The differences between settings are small: with 40 answerable questions, one question is 2.5 points.
@@ -148,26 +148,27 @@ Measured through the same retriever the browser uses (project focus and duplicat
 | 2026-12-25, with the LinkedIn FAQ | 422 | 54% | 80% | 85% | 0.676 | 0 / 0 |
 | 2026-12-25, with this project's FAQ and README | 436 | 57% | 79% | 88% | 0.698 | 0 / 0 |
 | 2026-12-25, with Shimi's profile and 15 questions about it | 446 | 60% | 81% | 89% | 0.723 | 0 / 0 |
+| 2026-12-30, with the topic model and the story behind each project | 459 | 65% | 82% | 88% | 0.756 | 0 / 1 |
 
-The first two rows used threshold 0.68, the third 0.66, the last 0.67. The number of scored questions grew from 40 to 42, then to 57, as FAQs made pending questions answerable, and the expected passages of five questions were extended to include the new FAQ sections, so the rows are not a strict like-for-like comparison.
+The first two rows used threshold 0.68, the third 0.66, the fourth 0.67, the last 0.66. The number of scored questions grew from 40 to 42, 57 and then 60, as new documents and FAQs made pending questions answerable, and the expected passages of five questions were extended to include the new FAQ sections, so the rows are not a strict like-for-like comparison.
 
 Per project, latest snapshot:
 
 | Project | recall@5 | MRR | Questions |
 | --- | --- | --- | --- |
-| Is It Real? | 57% | 0.59 | 7 |
-| Music Manager | 86% | 0.69 | 7 |
-| Job Agents | 86% | 0.74 | 7 |
-| LinkedIn post pipeline | 100% | 0.59 | 6 |
-| readme-autoupdate | 83% | 0.75 | 6 |
-| Portfolio RAG chatbot | 100% | 0.74 | 5 |
-| General | 100% | 0.81 | 19 |
+| Is It Real? | 86% | 0.67 | 7 |
+| Music Manager | 71% | 0.76 | 7 |
+| Job Agents | 86% | 0.71 | 7 |
+| LinkedIn post pipeline | 83% | 0.69 | 6 |
+| readme-autoupdate | 67% | 0.69 | 6 |
+| Portfolio RAG chatbot | 100% | 0.85 | 5 |
+| General | 100% | 0.81 | 22 |
 
-Six questions still miss: whether Is It Real? is deployed, whether it sends images to a cloud service, whether it can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, and whether readme-autoupdate can change code. In each case the right project comes back, but the best passage ranks below fifth.
+Seven questions miss the top five: whether Is It Real? can say a photo is real, how to run Music Manager locally and what it is built with, whether Job Agents runs on local models, what the LinkedIn post pipeline costs, how readme-autoupdate keeps token costs low, and whether it can change code. In each case the right project comes back, and for five of the seven the passage is still among the eight that the AI model gets.
 
 ## Topic model
 
-A small model, trained in this repository, that recognises what a question is about. It is trained and measured on every build. The chat does not use it yet.
+A small model, trained in this repository, that recognises what a question is about. It is trained and measured on every build, and used in two places: the search ranks sections that fit the topic a little higher, and the statistics page counts the topics visitors ask about.
 
 There are ten topics: project status, setup, how it works, services and data, AI in development, background, hiring fit, contact, small talk and off-topic. `topics/examples.json` says what each covers and holds 20 labelled example questions per topic.
 
@@ -188,6 +189,17 @@ Read the 91% with care. The examples were written by someone who had already see
 
 The build stops if the accuracy on the test questions is below 80%.
 
+**In the search.** Every project has the same FAQ headings, so a topic points to a section: a question about status fits "Status" (`TOPICS` in `config.js`). Each such section gets `RETRIEVAL.topicBoost` (0.04) times the probability of the topic added to its score. It is never a filter, so a wrong topic costs a place or two and not the answer.
+
+| Eval, 60 questions | recall@1 | recall@3 | recall@5 | recall@8 | MRR |
+| --- | --- | --- | --- | --- | --- |
+| Without the topic model | 60% | 80% | 87% | 95% | 0.722 |
+| With it | 65% | 82% | 88% | 97% | 0.756 |
+
+Six questions moved up and one moved down. Values from 0.03 to 0.06 give nearly the same result, so the exact number matters little. The same questions were used to choose it and to measure it, so expect a smaller gain on new ones.
+
+If `topics.json` cannot be loaded, the search works without it.
+
 ## Retrieval in the browser
 
 `src/retriever.js` exposes one function, `retrieve(question)`, which the UI calls:
@@ -197,8 +209,9 @@ The build stops if the accuracy on the test questions is below 80%.
 3. If the question names no project, "you" and "your" are replaced by Shimi's name (`src/person.js`), because the model cannot know who "you" is.
    Then it embeds the question and scores it against every chunk (brute force; see `src/similarity.js`).
 4. **Project focus**: if the question names a project, by name or alias ("Music Manager", "youtube-music"), only that project's chunks and the general chunks are kept. A follow-up such as "does it use MCP?" keeps the project of the visitor's earlier questions. Other questions that name no project search everything.
-5. Collapses near-duplicates: neighbouring chunks of one section share their overlap, so only the better one is kept.
-6. Returns the best passages: 8 for the AI model, or 5 without it. If the best score is below the threshold, the status is `not-found`. The AI model still sees those passages, because it can tell an unusual question from one nothing answers; without an AI answer the UI shows an honest "not found" message.
+5. **Topic nudge**: sections that fit the question's likely topic rank a little higher (see [Topic model](#topic-model)). The threshold still judges the plain similarity.
+6. Collapses near-duplicates: neighbouring chunks of one section share their overlap, so only the better one is kept.
+7. Returns the best passages: 8 for the AI model, or 5 without it. If the best score is below the threshold, the status is `not-found`. The AI model still sees those passages, because it can tell an unusual question from one nothing answers; without an AI answer the UI shows an honest "not found" message.
 
 Project focus was compared with the eval: filtering, boosting named-project chunks by 0.05, and no focus all reach recall@5 88% (MRR 0.682, 0.681 and 0.679). Filtering was kept because it guarantees that a question about one project never shows another project's facts, and the eval shows it costs nothing. Collapsing duplicates raised recall@5 from 85% to 88%, because it frees result slots.
 
@@ -239,7 +252,7 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 ## Privacy
 
-- The search runs on the visitor's device. The question, the visitor's last two questions and the keys of the passages found are then sent to the answer service on Cloudflare, which passes them to the AI model. Cloudflare does not use them for training.
+- The search runs on the visitor's device. The question, its likely topic, the visitor's last two questions and the keys of the passages found are then sent to the answer service on Cloudflare, which passes them to the AI model. Cloudflare does not use them for training.
 - The text of a question is stored only when the documents do not cover it, and is deleted after 30 days. The IP address is never stored. See [Answer service](#answer-service).
 - Visits and chat use are counted with GoatCounter, which uses no cookies. See [Usage statistics](#usage-statistics). No code is loaded from third parties.
 - Everything in `vectors.json` is public. Only listed documentation from public repositories is indexed, and the build stops if a document contains a known credential format.
@@ -280,7 +293,7 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 | Limits and usage in one Durable Object | It handles requests one at a time, so the daily limit is exact everywhere. It is created by the first deploy, while a D1 database would have to be set up by hand and needs wider deployment permissions. |
 | 250 questions a day, 10 a minute per visitor | Stays inside the free AI allowance and stops one visitor from using it up. Set in `worker/src/limits.js`. |
 
-**Stored per question:** time, outcome, projects named, duration, model and tokens. The text of a question is kept only when the documents do not cover it, to show what is missing. It is stored apart from the rest and deleted after 30 days. The IP address is never stored; it is held in memory for a minute to apply the limit.
+**Stored per question:** time, outcome, projects named, topic, duration, model and tokens. The text of a question is kept only when the documents do not cover it, to show what is missing. It is stored apart from the rest and deleted after 30 days. The IP address is never stored; it is held in memory for a minute to apply the limit.
 
 **Setup, once:** in the Cloudflare dashboard, go to Workers & Pages, create an application by importing this repository, name it `portfolio-rag`, and set the root directory to `worker`. The deploy command stays `npx wrangler deploy`. Cloudflare also builds a preview of each pull request; the empty `previews` block in `wrangler.jsonc` gives it no AI and no allowed origin, so it uses none of the AI allowance and refuses every question. Cloudflare then deploys each push to `main`, and no Cloudflare token is stored in GitHub.
 
@@ -288,7 +301,7 @@ The "Cloudflare Workers and Pages" GitHub app must have access to this repositor
 
 ### Statistics page
 
-`GET /stats` on the Worker shows questions per day, outcomes, projects named, reply time, the share of today's limits used, and the questions the documents do not cover. It points out when the bot reached 70% of its daily limit on three days of the last week, which is the moment to consider a paid plan. The answer tests mark their questions with `test`, so they do not count, except in today's limits.
+`GET /stats` on the Worker shows questions per day, outcomes, topics, projects named, reply time, the share of today's limits used, and the questions the documents do not cover. It points out when the bot reached 70% of its daily limit on three days of the last week, which is the moment to consider a paid plan. The answer tests mark their questions with `test`, so they do not count, except in today's limits.
 
 It is behind a password (any user name works). In the Cloudflare dashboard, open the `portfolio-rag` Worker, Settings, Variables and Secrets, and add `STATS_PASSWORD` with the type Secret: a random one of at least 20 characters. Until then the page stays closed. The page runs no scripts, because it shows text that strangers typed.
 

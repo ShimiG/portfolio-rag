@@ -18,9 +18,10 @@
  *   <script type="module" src="https://shimig.github.io/portfolio-rag/src/chat-widget/chat-widget.js"></script>
  *   <portfolio-rag-chat></portfolio-rag-chat>
  */
-import { MODEL, RETRIEVAL, PROJECTS, GENERAL, OWNER, ANSWERS } from '../../config.js';
+import { MODEL, RETRIEVAL, PROJECTS, TOPICS, GENERAL, OWNER, ANSWERS } from '../../config.js';
 import { createEmbedder } from '../embedder.js';
 import { createRetriever } from '../retriever.js';
+import { createTopicModel } from '../topic-model.js';
 import { countEvent } from '../stats/events.js';
 import { askService, answerParts } from './answer-client.js';
 import { toPlainText, shorten, isSafeLink } from './plain-text.js';
@@ -133,7 +134,7 @@ function loadRetriever(onProgress) {
     env.localModelPath = new URL('models/', ASSET_ROOT).pathname;
     env.backends.onnx.wasm.wasmPaths = new URL('vendor/ort/', ASSET_ROOT).href;
 
-    const [embedder, index] = await Promise.all([
+    const [embedder, index, trained] = await Promise.all([
       createEmbedder(pipeline, MODEL, {
         progress_callback: (p) => {
           if (p.status === 'progress' && p.file?.endsWith('.onnx')) onProgress(Math.round(p.progress));
@@ -143,8 +144,16 @@ function loadRetriever(onProgress) {
         if (!r.ok) throw new Error(`The search index could not be loaded (HTTP ${r.status})`);
         return r.json();
       }),
+      // The search works without it, so a failure here is not an error.
+      fetch(new URL('topics.json', ASSET_ROOT)).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]);
-    return createRetriever({ index, embedder, projects: PROJECTS, settings: RETRIEVAL });
+    let topicModel = null;
+    try {
+      if (trained) topicModel = createTopicModel({ trained, embedder, projects: PROJECTS });
+    } catch (err) {
+      console.warn(err.message);
+    }
+    return createRetriever({ index, embedder, projects: PROJECTS, settings: RETRIEVAL, topicModel, topics: TOPICS });
   })();
   loading.catch(() => {
     loading = null; // allow a retry after a failed load
@@ -347,7 +356,7 @@ class PortfolioRagChat extends HTMLElement {
       say('Getting ready');
       const retriever = await loading;
       say('Searching the documents');
-      const { status, results } = await retriever.retrieve(question, {
+      const { status, results, topic } = await retriever.retrieve(question, {
         k: ANSWERS.service ? RETRIEVAL.answerK : RETRIEVAL.topK,
         previous: this.previous,
       });
@@ -359,7 +368,7 @@ class PortfolioRagChat extends HTMLElement {
       if (ANSWERS.service) {
         say('Writing an answer');
         slow = setTimeout(() => say('Still working on it'), SLOW_MS);
-        reply = await askService(ANSWERS.service, { question, chunks: results.map((r) => r.chunk), previous: this.previous });
+        reply = await askService(ANSWERS.service, { question, chunks: results.map((r) => r.chunk), previous: this.previous, topic });
         clearTimeout(slow);
       }
       const nodes = reply?.status === 'answer' ? this.answerNodes(reply) : this.passageNodes(status, results, reply?.status);

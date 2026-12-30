@@ -69,16 +69,39 @@ export const RETRIEVAL = {
   // for 95% of the questions in the top 8, against 88% in the top 5.
   answerK: 8,
   displayK: 3,
-  // Calibrated with the eval: midway between the lowest best score of an
-  // answerable question (0.674) and the highest of an unanswerable one (0.657).
-  threshold: 0.67,
+  // Calibrated with the eval: the value with the fewest wrong calls. One is
+  // left: "Is Shimi married?" (0.668) scores above "who came up with the
+  // project ideas?" (0.661), so no value gets both right.
+  threshold: 0.66,
   maxQuestionLength: 300,
   // When a question names a project: 'filter' keeps only that project's
   // chunks (and general ones), 'boost' ranks them higher by focusBoost,
   // 'none' ignores the name. Chosen with the eval.
   projectFocus: 'filter',
   focusBoost: 0.05,
+  // Added to the score of a section that fits the question's topic, times the
+  // probability of that topic. 0 turns it off.
+  topicBoost: 0.04,
 };
+
+/**
+ * Topics that the topic model (src/topic-model.js) tells apart, in the order
+ * of topics/examples.json. `sections` are the standard PROJECT_FAQ.md
+ * headings that answer questions on that topic: every project has them, so
+ * the search can rank them higher when the topic fits.
+ */
+export const TOPICS = [
+  { id: 'status', name: 'Project status', sections: ['Status'] },
+  { id: 'setup', name: 'Setup and running it', sections: ['Status'] },
+  { id: 'tech', name: 'How it works', sections: ['Overview'] },
+  { id: 'integrations', name: 'Services and data', sections: ['External services and integrations'] },
+  { id: 'ai-use', name: 'AI in development', sections: ['How AI was used in development'] },
+  { id: 'experience', name: 'Background and skills', sections: [] },
+  { id: 'fit', name: 'Hiring fit', sections: [] },
+  { id: 'contact', name: 'Contact and availability', sections: [] },
+  { id: 'small-talk', name: 'Small talk', sections: [] },
+  { id: 'off-topic', name: 'Off-topic', sections: [] },
+];
 
 /**
  * AI answers. `service` is the address of the answer service (worker/). It is
@@ -198,6 +221,8 @@ export const APPROVED_OVERVIEWS = [
   'ai-workflow.md',
   // From Shimi's CV and project docs. Approved by Shimi on 2026-12-25.
   'about-me.md',
+  // Written from Shimi's own account of each project. Approved on 2026-12-30.
+  'project-ideas.md',
 ];
 
 /** The portfolio page supplies one short overview chunk per project. */

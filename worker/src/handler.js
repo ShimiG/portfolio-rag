@@ -78,7 +78,7 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
   const outcome = result?.outcome ?? (passages.length > 0 ? 'model-failed' : 'no-passages');
 
   // A failed record must not cost the visitor the reply.
-  const entry = { outcome, projects: findProjects(input.question), ms: Date.now() - started, test: input.test, ...cost };
+  const entry = { outcome, projects: findProjects(input.question), topic: input.topic, ms: Date.now() - started, test: input.test, ...cost };
   // The only case in which a question's text is kept (see unansweredDays).
   if (outcome === 'not-covered' && !input.test) entry.question = input.question;
   waitUntil(usage.record(entry).catch((err) => console.error('usage not recorded', err)));

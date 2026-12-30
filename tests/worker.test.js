@@ -86,7 +86,7 @@ test('answers from the passages on the site and records the question without its
   assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
   const [{ ms, ...entry }] = r.recorded;
   assert.ok(ms >= 0);
-  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], test: false, model: ATTEMPTS[0], tokensIn: 100, tokensOut: 20 });
+  assert.deepEqual(entry, { outcome: 'answered', projects: ['music-manager'], topic: null, test: false, model: ATTEMPTS[0], tokensIn: 100, tokensOut: 20 });
 });
 
 test('passages from an outdated page are reported, not guessed', async () => {
@@ -220,4 +220,11 @@ test('the reply is sent even when recording fails', async (t) => {
   t.mock.method(console, 'error', () => {});
   const r = await ask({ question: 'Hi', passages: [KEY] }, { record: async () => { throw new Error('full'); } });
   assert.equal(r.code, 200);
+});
+
+test('a known topic is recorded, and an unknown one does not stop the question', async () => {
+  const about = async (topic) => (await ask({ question: 'Is it released?', passages: [KEY], topic })).recorded[0].topic;
+  assert.equal(await about('status'), 'status');
+  assert.equal(await about('made-up'), null);
+  assert.equal(await about({ id: 'status' }), null);
 });

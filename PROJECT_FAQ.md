@@ -2,7 +2,7 @@
 
 ## Overview
 
-Portfolio RAG chatbot (GitHub repository ShimiG/portfolio-rag) answers questions about Shimi and the projects, in an "Ask about me and my projects" panel on the portfolio site. The visitor's browser searches Shimi's profile and the project READMEs, FAQs, decision records and release notes. An AI model then writes a short answer from the best passages, with links to the sources on GitHub. Answers without a valid source are thrown away, and when there is no usable answer the panel shows the three closest passages instead. The index is built in GitHub Actions, the search runs in the browser, and a small Cloudflare Worker asks the AI model. The stack is JavaScript on Node.js 22, transformers.js with the bge-small-en-v1.5 embedding model, Cloudflare Workers AI with Gemma 4 26B, node:test and ESLint, with GitHub Actions and GitHub Pages for building and hosting.
+Portfolio RAG chatbot (GitHub repository ShimiG/portfolio-rag) answers questions about Shimi and the projects, in an "Ask about me and my projects" panel on the portfolio site. The visitor's browser searches Shimi's profile and the project READMEs, FAQs, decision records and release notes. A small machine learning model, trained in this repository, recognises the topic of a question and helps the search. An AI model then writes a short answer from the best passages, with links to the sources on GitHub. Answers without a valid source are thrown away, and when there is no usable answer the panel shows the three closest passages instead. The index is built in GitHub Actions, the search runs in the browser, and a small Cloudflare Worker asks the AI model. The stack is JavaScript on Node.js 22, transformers.js with the bge-small-en-v1.5 embedding model, Cloudflare Workers AI with Gemma 4 26B, node:test and ESLint, with GitHub Actions and GitHub Pages for building and hosting.
 
 ## Status
 
@@ -17,7 +17,7 @@ Portfolio RAG chatbot uses these services, all without an API key or secret in t
 - Cloudflare Workers AI: writes the answers with Gemma 4 26B, on the free plan. GLM 4.7 Flash is the backup model.
 - Hugging Face: the build downloads the bge-small-en-v1.5 model files, pinned to one commit. The site then serves its own copy.
 
-In the visitor's browser, Portfolio RAG chatbot loads the widget code, the model, the ONNX runtime and the index from its own site only. The search runs on the visitor's device. The question, up to two earlier questions and the keys of the passages found are then sent to a Cloudflare Worker, which has the AI model write the answer. Cloudflare does not use them for training. The Worker's database stores the outcome of each question; the text is stored only when the documents do not cover the question, and is deleted after 30 days. IP addresses are not stored and no cookies are used. Portfolio RAG chatbot does not connect to or expose any MCP servers.
+In the visitor's browser, Portfolio RAG chatbot loads the widget code, the model, the ONNX runtime and the index from its own site only. The search runs on the visitor's device. The question, its likely topic, up to two earlier questions and the keys of the passages found are then sent to a Cloudflare Worker, which has the AI model write the answer. Cloudflare does not use them for training. The Worker's database stores the outcome and topic of each question; the text is stored only when the documents do not cover the question, and is deleted after 30 days. IP addresses are not stored and no cookies are used. Portfolio RAG chatbot does not connect to or expose any MCP servers.
 
 ## How AI was used in development
 
@@ -29,7 +29,8 @@ Portfolio RAG chatbot has these limitations, as measured or stated in its README
 
 - The AI model can be wrong. Every factual answer links to its sources so it can be checked.
 - The free plan allows 250 questions a day for all visitors together. After that the chat shows passages until midnight UTC.
-- Search quality was measured on 57 answerable questions. The right passage is among the eight sent to the AI model for 95% of them (measured on 2026-12-28).
+- Search quality was measured on 60 answerable questions. The right passage is among the eight sent to the AI model for 97% of them (measured on 2026-12-30).
+- The topic model learned from only 200 example questions and is sometimes wrong, so it only nudges the search.
 - The first time the panel opens, the browser downloads about 60 MB before compression: the model (33 MB), the ONNX runtime (26 MB) and the index. Later visits use the browser cache.
 - The search understands English only.
 - The index is rebuilt on a push or once a week, so documentation changes in other repositories can take up to a week to appear.

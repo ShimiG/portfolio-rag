@@ -35,9 +35,10 @@ export function createUsageStore(sql, limits = LIMITS) {
     tokens_in INTEGER,
     tokens_out INTEGER
   )`);
-  // Added after the first deploy, so an existing table does not have it yet.
+  // Added after the first deploy, so an existing table does not have them yet.
   const columns = sql.exec('PRAGMA table_info(questions)').toArray();
   if (!columns.some((c) => c.name === 'test')) sql.exec('ALTER TABLE questions ADD COLUMN test INTEGER NOT NULL DEFAULT 0');
+  if (!columns.some((c) => c.name === 'topic')) sql.exec('ALTER TABLE questions ADD COLUMN topic TEXT');
 
   // Questions the documents do not cover: they show what is missing. Not
   // linked to the table above.
@@ -73,10 +74,10 @@ export function createUsageStore(sql, limits = LIMITS) {
     return counted.length > 0 ? 'ok' : 'daily-limit';
   }
 
-  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number, test?: boolean, question?: string }} entry */
-  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null, test = false, question }, now) {
+  /** @param {{ outcome: string, projects: string[], ms: number, model?: string, tokensIn?: number, tokensOut?: number, test?: boolean, topic?: string | null, question?: string }} entry */
+  function record({ outcome, projects, ms, model = null, tokensIn = null, tokensOut = null, test = false, topic = null, question }, now) {
     sql.exec(
-      'INSERT INTO questions (at, outcome, projects, ms, model, tokens_in, tokens_out, test) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO questions (at, outcome, projects, ms, model, tokens_in, tokens_out, test, topic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       new Date(now).toISOString(),
       outcome,
       projects.join(','),
@@ -85,6 +86,7 @@ export function createUsageStore(sql, limits = LIMITS) {
       tokensIn,
       tokensOut,
       test ? 1 : 0,
+      topic,
     );
     if (question !== undefined) sql.exec('INSERT INTO unanswered (at, question) VALUES (?, ?)', now, question);
   }
@@ -134,6 +136,7 @@ export function createUsageStore(sql, limits = LIMITS) {
       daily,
       outcomes: grouped('outcome'),
       projects,
+      topics: grouped('topic', 'AND topic IS NOT NULL'),
       models: grouped('model', 'AND model IS NOT NULL'),
       speed: total === 0 ? { median: null, slow: null } : { median: msAt(0.5), slow: msAt(0.9) },
       today: {
