@@ -81,6 +81,18 @@ jobs:
             echo "::error title=Retrieval eval::The eval failed or recall@5 is below 80%, so nothing was deployed. See the run summary."
           fi
 
+      # A hard gate as well: below 80% on the test questions nothing is deployed.
+      - name: Train the topic model
+        run: |
+          set -o pipefail
+          node scripts/train-topics.js --min-accuracy 0.8 | tee topics-report.txt
+          {
+            echo '## Topic model'
+            echo '```'
+            cat topics-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build the site
         run: npm run build:site
 
