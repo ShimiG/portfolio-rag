@@ -54,6 +54,7 @@ ANSWER (Cloudflare Worker, worker/)         limits -> load passages -> AI model 
 | `npm run normalize` | Cleans the fetched documents, extracts one overview per project from the portfolio page, and writes `.cache/documents.json`. Run after `fetch`. |
 | `npm run chunk` | Splits `.cache/documents.json` into chunks and writes `.cache/chunks.json`, printing chunk counts and token sizes. Downloads the model's tokenizer on first run. Run after `normalize`. |
 | `npm run build` | Runs the whole pipeline (fetch, normalize, chunk, embed), writes `dist/vectors.json`, then assembles the static site in `dist/`. |
+| `npm run train:topics` | Trains the [topic model](#topic-model), prints how well it does on the test questions, and writes `dist/topics.json`. `--min-accuracy 0.8` exits with an error below that accuracy. |
 | `npm run build:site` | Assembles the static site only, from an existing `dist/vectors.json`. |
 | `npm run serve` | Serves `dist/` on http://localhost:8080 for manual testing. |
 | `npm run check:faq` | Checks every project's `PROJECT_FAQ.md` against the standard. Run after `fetch`. |
@@ -163,6 +164,29 @@ Per project, latest snapshot:
 | General | 100% | 0.81 | 19 |
 
 Six questions still miss: whether Is It Real? is deployed, whether it sends images to a cloud service, whether it can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, and whether readme-autoupdate can change code. In each case the right project comes back, but the best passage ranks below fifth.
+
+## Topic model
+
+A small model, trained in this repository, that recognises what a question is about. It is trained and measured on every build. The chat does not use it yet.
+
+There are ten topics: project status, setup, how it works, services and data, AI in development, background, hiring fit, contact, small talk and off-topic. `topics/examples.json` says what each covers and holds 20 labelled example questions per topic.
+
+1. The project names in a question are replaced by "the project", so the model learns what is asked and not about which project.
+2. The embedding model turns the question into 384 numbers, as it does for the search.
+3. A softmax regression multiplies them by the weights it learned and gives a probability for each topic.
+
+| Decision | Why | Rejected alternative |
+| --- | --- | --- |
+| Softmax regression on existing embeddings | The embedding model already understands language, so 200 examples are enough. Training takes seconds and the result is 20 KB. | A neural network or a fine-tuned language model. They need far more examples. |
+| Written in JavaScript, about 30 lines | Runs in the existing build, and every step can be read. | Python with scikit-learn. A second toolchain for the same calculation. |
+| Mask project names | Cross-validation: 80% with, 77% without. | The question as typed. |
+| Weight decay 0.003 | Best of three values in cross-validation. It keeps the model from learning 20 examples by heart. | No decay. |
+
+Result on 2026-12-30: 80% in cross-validation on the examples, and 91% (69 of 76) on the test questions in `topics/test-questions.json`. Always guessing the most common topic would give 21%.
+
+Read the 91% with care. The examples were written by someone who had already seen the test questions, and an earlier trial on Shimi's questions led to the hiring fit topic. No test question is among the examples (a unit test checks this), but only new questions can give a fully fair score. Probabilities are often low, because 20 examples per topic is little, so the model should nudge and not decide.
+
+The build stops if the accuracy on the test questions is below 80%.
 
 ## Retrieval in the browser
 
@@ -305,6 +329,7 @@ One-time setup: in the repository's Settings, Pages, set "Source" to "GitHub Act
 | `src/` | Code that runs in the visitor's browser. |
 | `worker/` | The answer service, a Cloudflare Worker. |
 | `corpus/` | Documents written for the index that do not live in a project repository. |
+| `topics/` | Labelled questions that train and test the topic model. |
 | `eval/` | Test questions, the retrieval evaluation and the answer test. |
 | `tests/` | Unit tests. |
 | `.github/workflows/` | The build and deploy workflow, and the "Test the AI answers" workflow. |
