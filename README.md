@@ -208,9 +208,9 @@ If `topics.json` cannot be loaded, the search works without it.
 
 1. Rejects an empty question, or one longer than `RETRIEVAL.maxQuestionLength`, without embedding it.
 2. Refuses to start if `vectors.json` was built with a different model, version, dimension, pooling or query prefix than the configured model. Mismatched vectors give meaningless scores and no error, so this fails loudly instead.
-3. If the question names no project, "you" and "your" are replaced by Shimi's name (`src/person.js`), because the model cannot know who "you" is.
+3. If the question names no project, "you" and "your" are replaced by Shimi's name (`src/person.js`), because the model cannot know who "you" is. The same goes for "him" and "his".
    Then it embeds the question and scores it against every chunk (brute force; see `src/similarity.js`).
-4. **Project focus**: if the question names a project, by name or alias ("Music Manager", "youtube-music"), only that project's chunks and the general chunks are kept. A follow-up such as "does it use MCP?" keeps the project of the visitor's earlier questions. Other questions that name no project search everything.
+4. **Project focus**: if the question names a project, by name or alias ("Music Manager", "youtube-music"), only that project's chunks and the general chunks are kept. A follow-up such as "does it use MCP?" keeps the project of the visitor's earlier questions, or of the last answer. Other questions that name no project search everything.
 5. **Topic nudge**: sections that fit the question's likely topic rank a little higher (see [Topic model](#topic-model)). The threshold still judges the plain similarity.
 6. Collapses near-duplicates: neighbouring chunks of one section share their overlap, so only the better one is kept.
 7. Returns the best passages: 8 for the AI model, or 5 without it. If the best score is below the threshold, the status is `not-found`. The AI model still sees those passages, because it can tell an unusual question from one nothing answers; without an AI answer the UI shows an honest "not found" message.
@@ -254,7 +254,7 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 ## Privacy
 
-- The search runs on the visitor's device. The question, its likely topic, the visitor's last two questions and the keys of the passages found are then sent to the answer service on Cloudflare, which passes them to the AI model. Cloudflare does not use them for training.
+- The search runs on the visitor's device. The question, its likely topic, the visitor's last two questions, the projects of the last answer and the keys of the passages found are then sent to the answer service on Cloudflare, which passes them to the AI model. Cloudflare does not use them for training.
 - The text of a question is stored only when the documents do not cover it, and is deleted after 30 days. The IP address is never stored. See [Answer service](#answer-service).
 - Visits and chat use are counted with GoatCounter, which uses no cookies. See [Usage statistics](#usage-statistics). No code is loaded from third parties.
 - Everything in `vectors.json` is public. Only listed documentation from public repositories is indexed, and the build stops if a document contains a known credential format.
@@ -283,13 +283,15 @@ Size of the deployed site: about 61 MB, mostly the model (32.4 MB) and the ONNX 
 
 `worker/` is a small Cloudflare Worker that writes the answers.
 
-`POST /ask` takes a question and the keys of up to eight passages. It checks the limits, loads the passages from this site, asks the language model for a short answer from them, checks its sources, records the outcome and replies with a `status`. Up to two earlier questions can be sent along, so a follow-up such as "and does it use MCP?" is understood.
+`POST /ask` takes a question and the keys of up to eight passages. It checks the limits, loads the passages from this site, asks the language model for a short answer from them, checks its sources, records the outcome and replies with a `status`. Up to two earlier questions and the projects of the last answer can be sent along, so a follow-up such as "what is the project?" is understood.
 
 | Decision | Why |
 | --- | --- |
 | The browser sends passage keys, not text | The service only ever works on published documents, so a stranger cannot use it to run prompts on their own text. |
 | One file per passage, `passages/<key>.json` | Reading the whole index would use too much of the 10 ms of processing time the free plan allows. The key is a hash of the content, so it always means exactly one text, and a rebuilt index needs no new deployment of the Worker. |
 | The model decides whether the passages answer the question | A similarity score cannot tell "Is Shimi married?" from a question the profile answers. The model starts each reply with one of five outcomes: answered, partial, not covered, off-topic or chat. |
+| The model always gets a short profile of Shimi and one line per project (`worker/src/basics.js`) | "Why should I hire Shimi?" must not depend on what the search happened to find. Costs about 700 tokens a question. |
+| Friendly tone, and a related question to ask next | When something is not covered, the model names the closest thing that is and suggests a question, shown as a button. It speaks for Shimi, but every fact still needs a source. |
 | Factual answers without a valid source are thrown away | The reader can check every claim. Numbers that match no passage are removed. The model is asked once more, then the backup model (the order is `ATTEMPTS` in `worker/src/models.js`), and if that fails too the chat shows passages. |
 | Cloudflare Workers AI, starting with Gemma 4 26B | Free up to about 350 answers a day, no API key, and not used for training. The models, in the order they are tried, are one line (`ATTEMPTS`) in `worker/src/models.js`. Chosen with the answer test on 83 questions: GLM 4.7 Flash was faster but stated more things the documents do not say, so it is only the backup. gpt-oss-20b often left out its sources, so 12% of its replies were unusable. |
 | Limits and usage in one Durable Object | It handles requests one at a time, so the daily limit is exact everywhere. It is created by the first deploy, while a D1 database would have to be set up by hand and needs wider deployment permissions. |

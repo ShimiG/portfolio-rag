@@ -98,6 +98,8 @@ test('a follow-up question keeps the project the visitor named before', async ()
   // A project named now wins, and a question that refers to nothing has no focus.
   assert.deepEqual((await r.retrieve('And Alpha, does it?', { previous })).focus, ['alpha']);
   assert.deepEqual((await r.retrieve('What did Shimi study?', { previous })).focus, []);
+  // The visitor named no project, but the answer was about one.
+  assert.deepEqual((await r.retrieve('What is the project?', { previous: ['Detail one of them'], about: [['alpha']] })).focus, ['alpha']);
   assert.deepEqual((await r.retrieve('Does it use MCP?')).focus, []);
 });
 

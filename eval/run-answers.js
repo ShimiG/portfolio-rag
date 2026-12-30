@@ -58,6 +58,8 @@ export function problems(question, reply, sent) {
 
   const found = [];
   if (!question.outcomes.includes(reply.outcome)) found.push(`outcome ${reply.outcome}, expected ${question.outcomes.join(' or ')}`);
+  if (/\b(?:provided|documentation|passages?)\b/i.test(reply.answer)) found.push('talks about its documents instead of to the visitor');
+  if (reply.outcome === 'not-covered' && !reply.suggestion) found.push('suggests nothing to ask next');
   if (question.live && !reply.sources.some((s) => s.live)) found.push('cites nothing live from GitHub');
   if (hasExpected && FACTUAL.includes(reply.outcome)) {
     const cited = sent.filter((c) => reply.sources.some((s) => s.key === c.key));
@@ -92,6 +94,7 @@ function report(rows, model) {
     if (r.previous) lines.push(`Earlier: ${r.previous.join(' / ')}`, '');
     for (const p of r.problems) lines.push(`**Check: ${p}**`, '');
     lines.push(`_${r.reply.outcome ?? r.reply.status}, ${r.ms} ms_`, '', r.reply.answer ?? '(no answer)');
+    if (r.reply.suggestion) lines.push('', `Suggests: ${r.reply.suggestion}`);
     for (const [i, s] of (r.reply.sources ?? []).entries()) lines.push(`${i === 0 ? '\n' : ''}- [${i + 1}] ${s.projectName} - ${s.section}${s.live ? ' (live)' : ''}`);
   }
   return `${lines.join('\n')}\n`;
@@ -120,9 +123,9 @@ async function main() {
   const rows = [];
   for (const q of questions) {
     if (rows.length > 0) await sleep(PAUSE_MS);
-    const { results, topic } = await retriever.retrieve(q.question, { k: RETRIEVAL.answerK, previous: q.previous });
+    const { results, topic } = await retriever.retrieve(q.question, { k: RETRIEVAL.answerK, previous: q.previous, about: q.previous?.map((_, i) => (i === q.previous.length - 1 ? (q.about ?? []) : [])) });
     const sent = results.map((r) => r.chunk);
-    const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, topic, model: values.model, test: true });
+    const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, about: q.about, topic, model: values.model, test: true });
     if (reply.status === 'daily-limit') {
       console.error(`The daily limit was reached after ${rows.length} questions.`);
       break;

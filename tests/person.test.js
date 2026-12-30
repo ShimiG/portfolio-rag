@@ -14,6 +14,12 @@ test('leaves requests addressed to the chat alone', () => {
   assert.equal(namePerson('Do you know who made this?'), 'Do you know who made this?');
 });
 
+test('names Shimi for him and his', () => {
+  assert.equal(namePerson('why should I hire him then?'), 'why should I hire Shimi then?');
+  assert.equal(namePerson('what is his best project?'), "what is Shimi's best project?");
+  assert.equal(namePerson('What is the history of this?'), 'What is the history of this?');
+});
+
 test('leaves other questions unchanged', () => {
   assert.equal(namePerson('Who is Shimi?'), 'Who is Shimi?');
   assert.equal(namePerson('Does it work with YouTube?'), 'Does it work with YouTube?');

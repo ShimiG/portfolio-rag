@@ -15,7 +15,7 @@ import { namePerson } from './person.js';
 const ALWAYS_IN_FOCUS = new Set(['general']);
 
 /** Words that point back to something said before: "And does it use MCP?" */
-const REFERS_BACK = /\b(?:it|its|this|that|they|their|them)\b/i;
+const REFERS_BACK = /\b(?:it|its|this|that|they|their|them|the (?:project|app|tool))\b/i;
 
 /**
  * Throws unless the index was built with exactly the configured model.
@@ -67,27 +67,28 @@ export function createRetriever({ index, embedder, projects, settings, topicMode
   // Topic -> positions of the chunks in its sections.
   const chunksOf = new Map(topics.map((t) => [t.id, [...index.chunks.keys()].filter((i) => t.sections.includes(index.chunks[i].section))]));
 
-  /** The project a follow-up question refers to: the last one the visitor named. */
-  function projectReferredTo(question, previous) {
+  /** The project a follow-up question refers to: the last one the visitor named, or the answer was about. */
+  function projectReferredTo(question, previous, about) {
     if (!REFERS_BACK.test(question)) return [];
-    return previous.map(findProjects).findLast((found) => found.length > 0) ?? [];
+    return previous.map((q, i) => (findProjects(q).length > 0 ? findProjects(q) : (about[i] ?? []))).findLast((found) => found.length > 0) ?? [];
   }
 
   /**
    * @param {string} question
-   * @param {{ k?: number, previous?: string[] }} [options] `previous`: the
-   *   visitor's earlier questions, oldest first, to understand a follow-up
+   * @param {{ k?: number, previous?: string[], about?: string[][] }} [options] `previous`: the
+   *   visitor's earlier questions, oldest first, to understand a follow-up;
+   *   `about`: for each of them, the projects its answer was about
    * @returns {Promise<{ status: 'ok' | 'not-found' | 'empty' | 'too-long', focus: string[], topic: string | null, results: { chunk: object, score: number }[] }>}
    *   results are ordered best first; show them only when status is 'ok'.
    *   `topic` is the most likely one, `score` the plain similarity
    */
-  async function retrieve(question, { k = settings.topK, previous = [] } = {}) {
+  async function retrieve(question, { k = settings.topK, previous = [], about = [] } = {}) {
     const q = question.trim();
     if (q === '') return { status: 'empty', focus: [], topic: null, results: [] };
     if (q.length > settings.maxQuestionLength) return { status: 'too-long', focus: [], topic: null, results: [] };
 
     const named = findProjects(q);
-    const focus = named.length > 0 ? named : projectReferredTo(q, previous);
+    const focus = named.length > 0 ? named : projectReferredTo(q, previous, about);
     // With a project named, "you" usually means "one" ("how do you install
     // Music Manager?"), so only questions without one are rewritten.
     let query = q;
