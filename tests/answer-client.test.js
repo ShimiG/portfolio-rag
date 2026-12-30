@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ANSWERS } from '../config.js';
 import { askService, answerParts } from '../src/chat-widget/answer-client.js';
 
-const input = { question: 'And does it use MCP?', chunks: [{ key: 'a1', text: 'secret' }, { key: 'b2' }], previous: ['Is it deployed?'], topic: 'integrations' };
+const input = { question: 'And does it use MCP?', chunks: [{ key: 'a1', text: 'secret' }, { key: 'b2' }], previous: ['Is it deployed?'], about: ['music-manager'], topic: 'integrations' };
 const service = 'https://service.test';
 
 test('sends the question, passage keys, earlier questions and topic, and nothing else', async () => {
@@ -14,7 +14,7 @@ test('sends the question, passage keys, earlier questions and topic, and nothing
     return Response.json(reply);
   });
   assert.deepEqual(got, reply);
-  assert.deepEqual(sent, { url: 'https://service.test/ask', body: { question: input.question, passages: ['a1', 'b2'], previous: input.previous, topic: 'integrations' } });
+  assert.deepEqual(sent, { url: 'https://service.test/ask', body: { question: input.question, passages: ['a1', 'b2'], previous: input.previous, about: ['music-manager'], topic: 'integrations' } });
 });
 
 test('a limit is passed on, and every failure becomes a status instead of an error', async () => {

@@ -18,7 +18,7 @@ Portfolio RAG chatbot uses these services. No API key or secret is in the reposi
 - Cloudflare Workers AI: writes the answers with Gemma 4 26B, on the free plan. GLM 4.7 Flash is the backup model.
 - Hugging Face: the build downloads the bge-small-en-v1.5 model files, pinned to one commit.
 
-In the visitor's browser, Portfolio RAG chatbot loads the widget code, the model, the ONNX runtime and the index from its own site only. The search runs on the visitor's device. The question, its likely topic, up to two earlier questions and the keys of the passages found are then sent to a Cloudflare Worker, which has the AI model write the answer. Cloudflare does not use them for training. The Worker's database stores the outcome and topic of each question; the text is stored only when the documents do not cover the question, and is deleted after 30 days. IP addresses are not stored and no cookies are used. Portfolio RAG chatbot does not expose an MCP server of its own.
+In the visitor's browser, Portfolio RAG chatbot loads the widget code, the model, the ONNX runtime and the index from its own site only. The search runs on the visitor's device. The question, its likely topic, up to two earlier questions, the last answer's projects and the keys of the passages found are then sent to a Cloudflare Worker, which has the AI model write the answer. Cloudflare does not use them for training. The Worker's database stores the outcome and topic of each question; the text is stored only when the documents do not cover the question, and is deleted after 30 days. IP addresses are not stored and no cookies are used. Portfolio RAG chatbot does not expose an MCP server of its own.
 
 ## How AI was used in development
 

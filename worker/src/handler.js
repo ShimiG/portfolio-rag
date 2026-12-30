@@ -1,5 +1,5 @@
 /**
- * POST /ask  { "question": "...", "passages": ["<key>", ...], "previous": ["..."] }
+ * POST /ask  { "question": "...", "passages": ["<key>", ...], "previous": ["..."], "about": ["<project id>", ...] }
  *
  * The browser has already searched, and sends the keys of the best passages.
  * Their text is loaded from the published site, never taken from the request,
@@ -14,6 +14,7 @@
 import { PROJECTS } from '../../config.js';
 import { createProjectMatcher } from '../../src/project-focus.js';
 import { answer } from './answer.js';
+import { BASICS } from './basics.js';
 import { LIVE_TOPIC, recentActivity } from './live-activity.js';
 import { readQuestion } from './request.js';
 import { handleStats } from './stats.js';
@@ -79,14 +80,16 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
   const live = async () => {
     if (input.topic !== LIVE_TOPIC) return { status: null, passages: [] };
     // "And what changed lately?" is about the project of an earlier question.
-    const about = [input.question, ...input.previous.toReversed()].map(findProjects).find((ids) => ids.length > 0) ?? [];
+    const about = [projects, input.about, ...input.previous.toReversed().map(findProjects)].find((ids) => ids.length > 0) ?? [];
     return recentActivity(about, { token: env.GITHUB_MCP_TOKEN, usage, fetchFn });
   };
   const [documents, activity] = await Promise.all([loadPassages(input.passages, env.SITE, fetchFn), live()]);
   // Live data first; the documents stay, and carry the answer without it.
-  const passages = [...activity.passages, ...documents];
-  const { reply: result, ...cost } = passages.length > 0 ? await answer({ ...input, passages, liveMissing: ['failed', 'off'].includes(activity.status) }, ai) : { reply: null };
-  const outcome = result?.outcome ?? (passages.length > 0 ? 'model-failed' : 'no-passages');
+  const found = [...activity.passages, ...documents];
+  const passages = [...found, ...BASICS];
+  const about = PROJECTS.filter((p) => input.about.includes(p.id)).map((p) => p.name);
+  const { reply: result, ...cost } = found.length > 0 ? await answer({ ...input, passages, about, liveMissing: ['failed', 'off'].includes(activity.status) }, ai) : { reply: null };
+  const outcome = result?.outcome ?? (found.length > 0 ? 'model-failed' : 'no-passages');
 
   // A failed record must not cost the visitor the reply.
   const entry = { outcome, projects, topic: input.topic, live: activity.status, ms: Date.now() - started, test: input.test, ...cost };
@@ -99,5 +102,5 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
     const { key, projectName, section, sourceUrl, live: isLive } = passages[i];
     return { key, projectName, section, sourceUrl, ...(isLive && { live: true }) };
   });
-  return reply(200, { status: 'answer', outcome, answer: result.answer, sources });
+  return reply(200, { status: 'answer', outcome, answer: result.answer, sources, ...(result.suggestion && { suggestion: result.suggestion }) });
 }

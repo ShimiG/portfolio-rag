@@ -111,6 +111,12 @@ function colorStop(node, projectName) {
   return node;
 }
 
+/** The one project an answer's sources are about, so that a follow-up can say "it". */
+function projectOf(sources) {
+  const ids = new Set(PROJECTS.filter((p) => sources.some((s) => s.projectName === p.name)).map((p) => p.id));
+  return ids.size === 1 ? [...ids] : [];
+}
+
 /** One numbered stop on a route. */
 function stop(i, projectName, content) {
   const item = colorStop(el('li'), projectName);
@@ -208,6 +214,8 @@ class PortfolioRagChat extends HTMLElement {
 
     /** The visitor's earlier questions, oldest first. */
     this.previous = [];
+    /** For each of them, the ids of the projects its answer was about. */
+    this.about = [];
     /** The answer being typed, if any. */
     this.typing = null;
     /** Whether the conversation scrolls along with new text. */
@@ -356,9 +364,10 @@ class PortfolioRagChat extends HTMLElement {
       say('Getting ready');
       const retriever = await loading;
       say('Searching the documents');
-      const { status, results, topic } = await retriever.retrieve(question, {
+      const { status, focus, results, topic } = await retriever.retrieve(question, {
         k: ANSWERS.service ? RETRIEVAL.answerK : RETRIEVAL.topK,
         previous: this.previous,
+        about: this.about,
       });
       if (status === 'too-long') throw new Error(`please keep the question under ${RETRIEVAL.maxQuestionLength} characters`);
 
@@ -368,11 +377,12 @@ class PortfolioRagChat extends HTMLElement {
       if (ANSWERS.service) {
         say('Writing an answer');
         slow = setTimeout(() => say('Still working on it'), SLOW_MS);
-        reply = await askService(ANSWERS.service, { question, chunks: results.map((r) => r.chunk), previous: this.previous, topic });
+        reply = await askService(ANSWERS.service, { question, chunks: results.map((r) => r.chunk), previous: this.previous, about: this.about.findLast((ids) => ids.length > 0) ?? [], topic });
         clearTimeout(slow);
       }
       const nodes = reply?.status === 'answer' ? this.answerNodes(reply) : this.passageNodes(status, results, reply?.status);
       this.previous = [...this.previous, question].slice(-MAX_PREVIOUS);
+      this.about = [...this.about, focus.length > 0 ? focus : projectOf(reply?.sources ?? [])].slice(-MAX_PREVIOUS);
       this.askButton.disabled = false; // the next question need not wait for the typing
       await this.show(exchange, bubble, nodes);
     } catch (err) {
@@ -443,7 +453,7 @@ class PortfolioRagChat extends HTMLElement {
     return link;
   }
 
-  answerNodes({ answer, sources }) {
+  answerNodes({ answer, sources, suggestion }) {
     countEvent('answerShown');
     const text = el('p', { className: 'answer' });
     for (const part of answerParts(answer, sources.length)) {
@@ -456,7 +466,8 @@ class PortfolioRagChat extends HTMLElement {
         }
       }
     }
-    if (sources.length === 0) return [text];
+    const next = typeof suggestion === 'string' ? [this.suggestionNode(suggestion)] : [];
+    if (sources.length === 0) return [text, ...next];
 
     const list = el('ol', { className: 'route sources', attrs: { 'aria-label': 'Sources' } });
     sources.forEach(({ projectName, section, sourceUrl, live }, i) => {
@@ -466,7 +477,19 @@ class PortfolioRagChat extends HTMLElement {
       if (live === true) content.append(' ', el('span', { className: 'live', text: 'Live from GitHub' }));
       list.append(stop(i, projectName, content));
     });
-    return [text, list, this.feedbackNode()];
+    return [text, list, ...next, this.feedbackNode()];
+  }
+
+  /** A question the visitor can ask next with one click. */
+  suggestionNode(question) {
+    const box = el('div', { className: 'suggestions next', attrs: { role: 'group', 'aria-label': 'You could ask' } });
+    const button = el('button', { text: question, attrs: { type: 'button' } });
+    button.addEventListener('click', () => {
+      this.focusPanel();
+      this.ask(question);
+    });
+    box.append(button);
+    return box;
   }
 
   feedbackNode() {

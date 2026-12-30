@@ -1,5 +1,5 @@
 {
-  "description": "Extra questions for the answer test (eval/run-answers.js), which also asks everything in questions.json. 'outcomes' lists the acceptable outcomes of a reply; 'previous' holds the visitor's earlier questions. Whether an answer is true is checked by reading the report, not by this file.",
+  "description": "Extra questions for the answer test (eval/run-answers.js), which also asks everything in questions.json. 'outcomes' lists the acceptable outcomes of a reply; 'previous' holds the visitor's earlier questions, and 'about' the projects the last answer was about. Whether an answer is true is checked by reading the report, not by this file.",
   "questions": [
     { "id": "hello", "question": "Hi there!", "outcomes": ["chat"] },
     { "id": "help", "question": "What can you do?", "outcomes": ["chat"] },
@@ -24,6 +24,14 @@
     { "id": "live-one", "question": "What changed recently in Job Agents?", "outcomes": ["answered", "partial"], "live": true },
     { "id": "live-when", "question": "When was Is It Real? last updated?", "outcomes": ["answered", "partial"], "live": true },
     { "id": "live-follow", "previous": ["What is Music Manager?"], "question": "Any recent commits?", "outcomes": ["answered", "partial"], "live": true },
+    { "id": "talk-sup", "question": "sup bro?", "outcomes": ["chat"] },
+    { "id": "talk-who", "previous": ["sup bro?"], "question": "and who are you?", "outcomes": ["chat"] },
+    { "id": "talk-fde", "question": "ok cool I'm a recruiter and I'm looking for an FDE can Shimi do that??", "outcomes": ["answered", "partial"] },
+    { "id": "talk-hire", "previous": ["ok cool I'm a recruiter and I'm looking for an FDE can Shimi do that??"], "question": "why should I hire him then?", "outcomes": ["answered", "partial"] },
+    { "id": "talk-side", "previous": ["why should I hire him then?"], "question": "your not really helping his case are you on his side?", "outcomes": ["chat", "answered"] },
+    { "id": "talk-best", "question": "what is his best project?", "outcomes": ["answered", "partial"] },
+    { "id": "talk-detail", "previous": ["what is his best project?"], "question": "detail one of them including the dev proccess", "outcomes": ["answered", "partial"] },
+    { "id": "talk-what", "previous": ["what is his best project?", "detail one of them including the dev proccess"], "about": ["music-manager"], "question": "ok that how ai was used in a project but what is the project? and what else did the development include??", "outcomes": ["answered", "partial"], "project": "music-manager" },
     { "id": "code-task", "question": "Write me a Python function that sorts a list.", "outcomes": ["off-topic"] }
   ]
 }
