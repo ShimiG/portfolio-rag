@@ -9,6 +9,10 @@
  * Every reply is JSON with a `status`; "answer" carries an answer. The chat shows passages for any status
  * other than an answer, so a failure here never leaves a visitor with nothing.
  *
+ * POST /translate  { "question": "<Hebrew>" } gives the question in English, for
+ * the browser to search with. It counts as a question in the limits, because it
+ * uses the AI too.
+ *
  * GET /stats is Shimi's private statistics page (see stats.js).
  */
 import { PROJECTS } from '../../config.js';
@@ -16,8 +20,9 @@ import { createProjectMatcher } from '../../src/project-focus.js';
 import { answer } from './answer.js';
 import { BASICS } from './basics.js';
 import { LIVE_TOPIC, recentActivity } from './live-activity.js';
-import { readQuestion } from './request.js';
+import { readHebrewQuestion, readQuestion } from './request.js';
 import { handleStats } from './stats.js';
+import { translate } from './translate.js';
 
 const findProjects = createProjectMatcher(PROJECTS);
 const PASSAGE_TIMEOUT_MS = 3000;
@@ -58,7 +63,7 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
 
   const { pathname } = new URL(request.url);
   if (pathname === '/stats') return handleStats(request, env, usage);
-  if (pathname !== '/ask') return reply(404, { status: 'not-found' });
+  if (pathname !== '/ask' && pathname !== '/translate') return reply(404, { status: 'not-found' });
   // Stops other websites. A script can fake this header, which is why the
   // limits below exist.
   if (request.headers.get('origin') !== env.ALLOWED_ORIGIN) return reply(403, { status: 'forbidden' });
@@ -70,13 +75,23 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
   }
   if (request.method !== 'POST') return reply(405, { status: 'bad-request' });
 
+  const visitor = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  if (pathname === '/translate') {
+    const question = await readHebrewQuestion(request);
+    if (!question) return reply(400, { status: 'bad-request' });
+    const allowed = await usage.admit(visitor);
+    if (allowed !== 'ok') return reply(429, { status: allowed });
+    const english = await translate(question, ai);
+    return reply(200, english ? { status: 'ok', english } : { status: 'model-failed' });
+  }
+
   const input = await readQuestion(request);
   if (!input) return reply(400, { status: 'bad-request' });
 
-  const decision = await usage.admit(request.headers.get('cf-connecting-ip') ?? 'unknown');
+  const decision = await usage.admit(visitor);
   if (decision !== 'ok') return reply(429, { status: decision });
 
-  const projects = findProjects(input.question);
+  const projects = findProjects(`${input.question} ${input.english ?? ''}`);
   const live = async () => {
     if (input.topic !== LIVE_TOPIC) return { status: null, passages: [] };
     // "And what changed lately?" is about the project of an earlier question.

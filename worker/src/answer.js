@@ -1,8 +1,9 @@
 /** Asks the models in turn for an answer that passes the check. */
-import { MODELS, ATTEMPTS, MODEL_TIMEOUT_MS, TEMPERATURE } from './models.js';
+import { MODELS, ATTEMPTS, HEBREW, MODEL_TIMEOUT_MS, TEMPERATURE } from './models.js';
+import { isHebrew } from '../../src/language.js';
 import { buildMessages, readReply } from './prompt.js';
 
-function withTimeout(promise, ms) {
+export function withTimeout(promise, ms) {
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error(`no reply within ${ms} ms`)), ms);
@@ -13,6 +14,7 @@ function withTimeout(promise, ms) {
 /**
  * @param {object} input
  * @param {string} input.question
+ * @param {string} [input.english] translation of a question in Hebrew
  * @param {object[]} input.passages
  * @param {string[]} input.previous
  * @param {boolean} [input.liveMissing] live data was needed and could not be loaded
@@ -23,14 +25,15 @@ function withTimeout(promise, ms) {
  * @returns {Promise<{ reply: ReturnType<typeof readReply>, model?: string, tokensIn: number, tokensOut: number }>}
  *   `reply` is null when no model gave a usable answer; tokens cover every attempt
  */
-export async function answer({ question, passages, previous, model, liveMissing, about }, ai, timeout = MODEL_TIMEOUT_MS) {
-  const messages = buildMessages(question, passages, previous, { liveMissing, about });
+export async function answer({ question, english, passages, previous, model, liveMissing, about }, ai, timeout = isHebrew(question) ? HEBREW.timeoutMs : MODEL_TIMEOUT_MS) {
+  const messages = buildMessages(question, passages, previous, { liveMissing, about, english });
+  const extra = isHebrew(question) ? HEBREW.tokens : 0;
   let tokensIn = 0;
   let tokensOut = 0;
   for (const name of model ? [model] : ATTEMPTS) {
     const { id, options } = MODELS[name];
     try {
-      const result = await withTimeout(ai.run(id, { messages, temperature: TEMPERATURE, ...options }), timeout);
+      const result = await withTimeout(ai.run(id, { messages, temperature: TEMPERATURE, ...options, max_completion_tokens: options.max_completion_tokens + extra }), timeout);
       tokensIn += result.usage?.prompt_tokens ?? 0;
       tokensOut += result.usage?.completion_tokens ?? 0;
       const choice = result.choices?.[0];

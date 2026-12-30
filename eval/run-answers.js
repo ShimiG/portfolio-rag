@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { MODEL, PROJECTS, TOPICS, RETRIEVAL } from '../config.js';
+import { isHebrew } from '../src/language.js';
 import { createRetriever } from '../src/retriever.js';
 import { createTopicModel } from '../src/topic-model.js';
 import { LIMITS } from '../worker/src/limits.js';
@@ -60,6 +61,7 @@ export function problems(question, reply, sent) {
   if (!question.outcomes.includes(reply.outcome)) found.push(`outcome ${reply.outcome}, expected ${question.outcomes.join(' or ')}`);
   if (/\b(?:provided|documentation|passages?)\b/i.test(reply.answer)) found.push('talks about its documents instead of to the visitor');
   if (reply.outcome === 'not-covered' && !reply.suggestion) found.push('suggests nothing to ask next');
+  if (isHebrew(question.question) !== isHebrew(reply.answer)) found.push('answers in another language');
   if (question.live && !reply.sources.some((s) => s.live)) found.push('cites nothing live from GitHub');
   if (hasExpected && FACTUAL.includes(reply.outcome)) {
     const cited = sent.filter((c) => reply.sources.some((s) => s.key === c.key));
@@ -70,9 +72,9 @@ export function problems(question, reply, sent) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function askService(service, body) {
+async function post(service, path, body) {
   const started = Date.now();
-  const res = await fetch(new URL('/ask', service), {
+  const res = await fetch(new URL(path, service), {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify(body),
@@ -91,6 +93,7 @@ function report(rows, model) {
   ];
   for (const r of [...rows].sort((a, b) => b.problems.length - a.problems.length)) {
     lines.push('', `## ${r.id}: ${r.question}`, '');
+    if (r.english) lines.push(`Translated: ${r.english}`, '');
     if (r.previous) lines.push(`Earlier: ${r.previous.join(' / ')}`, '');
     for (const p of r.problems) lines.push(`**Check: ${p}**`, '');
     lines.push(`_${r.reply.outcome ?? r.reply.status}, ${r.ms} ms_`, '', r.reply.answer ?? '(no answer)');
@@ -123,14 +126,19 @@ async function main() {
   const rows = [];
   for (const q of questions) {
     if (rows.length > 0) await sleep(PAUSE_MS);
-    const { results, topic } = await retriever.retrieve(q.question, { k: RETRIEVAL.answerK, previous: q.previous, about: q.previous?.map((_, i) => (i === q.previous.length - 1 ? (q.about ?? []) : [])) });
+    let english;
+    if (isHebrew(q.question)) {
+      ({ english } = (await post(values.service, '/translate', { question: q.question })).reply);
+      await sleep(PAUSE_MS); // counts as a question in the limit per minute
+    }
+    const { results, topic } = await retriever.retrieve(english ?? q.question, { k: RETRIEVAL.answerK, previous: q.previous, about: q.previous?.map((_, i) => (i === q.previous.length - 1 ? (q.about ?? []) : [])) });
     const sent = results.map((r) => r.chunk);
-    const { reply, ms } = await askService(values.service, { question: q.question, passages: sent.map((c) => c.key), previous: q.previous, about: q.about, topic, model: values.model, test: true });
+    const { reply, ms } = await post(values.service, '/ask', { question: q.question, english, passages: sent.map((c) => c.key), previous: q.previous, about: q.about, topic, model: values.model, test: true });
     if (reply.status === 'daily-limit') {
       console.error(`The daily limit was reached after ${rows.length} questions.`);
       break;
     }
-    const row = { ...q, reply, ms, problems: problems(q, reply, sent) };
+    const row = { ...q, english, reply, ms, problems: problems(q, reply, sent) };
     rows.push(row);
     console.log(`${row.problems.length === 0 ? 'ok   ' : 'CHECK'} ${q.id} (${reply.outcome ?? reply.status}, ${ms} ms) ${row.problems.join('; ')}`);
   }

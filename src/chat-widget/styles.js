@@ -90,7 +90,7 @@ h2 { margin: 0; font-weight: 800; font-size: 1.3125rem; line-height: 1.2; letter
 .suggestions { display: flex; flex-direction: column; align-items: start; gap: 0.5rem; padding-top: 0.25rem; }
 .suggestions button {
   min-height: 2.75rem; padding: 0.5rem 1rem; border: 2px solid var(--c-you); border-radius: 16px 16px 4px 16px;
-  background: none; text-align: left; font-weight: 600; line-height: 1.3;
+  background: none; text-align: start; font-weight: 600; line-height: 1.3;
 }
 .suggestions button:hover { background: var(--c-you); color: var(--c-you-fg); }
 
@@ -102,6 +102,10 @@ h2 { margin: 0; font-weight: 800; font-size: 1.3125rem; line-height: 1.2; letter
 .received { max-width: 94%; border-radius: 4px 16px 16px 16px; background: var(--c-received); }
 .received p { margin: 0; white-space: pre-line; }
 .received.typing { cursor: pointer; }
+/* Hebrew reads right to left, but the visitor stays on the right and the answers on the left, also when languages are mixed. */
+.exchange.hebrew > * { direction: rtl; }
+.exchange.hebrew > .suggestions, .exchange.hebrew > .feedback { align-self: stretch; }
+.exchange.hebrew .passage, .exchange.hebrew h3 { direction: ltr; }
 
 /* ---------- Waiting: a train between stops ---------- */
 .waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.875rem; color: var(--c-muted); }
@@ -117,7 +121,7 @@ h2 { margin: 0; font-weight: 800; font-size: 1.3125rem; line-height: 1.2; letter
 /* ---------- Typing ---------- */
 .ghost { visibility: hidden; }
 .caret { position: relative; }
-.caret::after { content: ""; position: absolute; left: 0.2em; top: 0.3em; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--c-accent); }
+.caret::after { content: ""; position: absolute; inset-inline-start: 0.2em; top: 0.3em; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--c-accent); }
 
 /* ---------- Sources and passages: the stops of a route ---------- */
 .stop-general { --route: var(--c-you); --stop-fg: var(--c-you-fg); }
@@ -126,15 +130,15 @@ h2 { margin: 0; font-weight: 800; font-size: 1.3125rem; line-height: 1.2; letter
   background: var(--route); color: var(--stop-fg, var(--c-route-fg)); font-size: 0.8125rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
 }
 /* Plain inline, so the number never wraps to a new line without the word before it. */
-.cite { display: inline; margin-inline: 0.2rem 0.05rem; padding: 0.2em 0.5em 0.1em; vertical-align: 0.08em; text-decoration: none; }
+.cite { display: inline; unicode-bidi: isolate; margin-inline: 0.2rem 0.05rem; padding: 0.2em 0.5em 0.1em; vertical-align: 0.08em; text-decoration: none; }
 .cite:hover { box-shadow: 0 0 0 2px var(--c-received), 0 0 0 4px var(--route); }
 .route { align-self: stretch; margin: 0; padding: 0; list-style: none; }
 .route li { position: relative; display: grid; grid-template-columns: 1.375rem minmax(0, 1fr); gap: 0 0.75rem; align-items: start; padding-bottom: 0.625rem; }
 .route li:last-child { padding-bottom: 0; }
-.route li:not(:last-child)::before { content: ""; position: absolute; left: calc(0.6875rem - 2px); top: 0.6875rem; bottom: -0.6875rem; width: 4px; background: var(--route); transform-origin: 50% 0; }
+.route li:not(:last-child)::before { content: ""; position: absolute; inset-inline-start: calc(0.6875rem - 2px); top: 0.6875rem; bottom: -0.6875rem; width: 4px; background: var(--route); transform-origin: 50% 0; }
 .number { position: relative; }
 .sources { font-size: 0.9375rem; line-height: 1.375rem; }
-.sources a { padding-top: 0.1em; }
+.sources a { padding-top: 0.1em; justify-self: start; }
 .live { display: inline-block; padding: 0.1em 0.5em 0; border: 2px solid var(--route); border-radius: 999px; font-size: 0.75rem; font-weight: 700; line-height: 1.125rem; white-space: nowrap; }
 .passages li { padding-bottom: 1.25rem; }
 .stop-text { min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }

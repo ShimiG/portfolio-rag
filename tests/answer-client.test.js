@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ANSWERS } from '../config.js';
-import { askService, answerParts } from '../src/chat-widget/answer-client.js';
+import { STRINGS } from '../src/chat-widget/strings.js';
+import { askService, translateQuestion, answerParts } from '../src/chat-widget/answer-client.js';
 
 const input = { question: 'And does it use MCP?', chunks: [{ key: 'a1', text: 'secret' }, { key: 'b2' }], previous: ['Is it deployed?'], about: ['music-manager'], topic: 'integrations' };
 const service = 'https://service.test';
@@ -39,4 +40,16 @@ test('other addresses stay text and unknown marks are dropped', () => {
 
 test('the configured service is empty or an https address', () => {
   assert.match(ANSWERS.service, /^$|^https:\/\/[a-z0-9.-]+$/);
+});
+
+test('a translation is passed on, and every failure becomes a status', async () => {
+  const get = (reply) => translateQuestion(service, 'שלום', async () => reply());
+  assert.deepEqual(await get(() => Response.json({ status: 'ok', english: 'Hello' })), { status: 'ok', english: 'Hello' });
+  assert.deepEqual(await get(() => Response.json({ status: 'daily-limit' })), { status: 'daily-limit' });
+  assert.deepEqual(await get(() => Response.json({ status: 'ok' })), { status: 'unreachable' });
+  assert.deepEqual(await get(() => { throw new Error('offline'); }), { status: 'unreachable' });
+});
+
+test('every text around an answer exists in Hebrew too', () => {
+  for (const key of Object.keys(STRINGS.en)) assert.match(STRINGS.he[key], /[א-ת]/, key);
 });

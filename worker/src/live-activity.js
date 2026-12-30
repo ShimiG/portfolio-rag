@@ -16,6 +16,7 @@ const TOOLS = ['list_commits', 'get_latest_release'];
 /** For all calls of one question together. */
 const TIMEOUT_MS = 3000;
 const MAX_MESSAGE = 140;
+const ABOUT_DOCUMENTS = /^docs\b|readme|_FAQ|\bFAQ\b/i;
 
 const REPOS = PROJECTS.map(({ id, name, repo }) => ({ id, name, repo: repo ?? 'portfolio-rag' }));
 const day = (date) => String(date).slice(0, 10);
@@ -44,7 +45,11 @@ async function latestRelease(call, args) {
 function toPassage({ project, commits, release }, asOf, shown) {
   const lines = [`Live from GitHub, as of ${new Date(asOf).toISOString().slice(0, 16).replace('T', ' ')} UTC. Newest changes to ${project.name}, by date:`];
   if (commits.length === 0) lines.push('No recent changes found.');
-  for (const c of commits.slice(0, shown)) lines.push(`${c.day}: ${c.message}`);
+  // Visitors want to know what was built, so edits to documents wait for last.
+  const built = commits.filter((c) => !ABOUT_DOCUMENTS.test(c.message));
+  const listed = built.length > 0 ? built : commits;
+  for (const c of listed.slice(0, shown)) lines.push(`${c.day}: ${c.message}`);
+  if (listed[0] !== commits[0]) lines.push(`${commits[0].day}: the newest change of any kind, an update to the documents.`);
   if (release) lines.push(`Latest release on GitHub: ${release.tag}, published ${release.day}.`);
   else if (release === null) lines.push('It has no release on GitHub.');
   return {
