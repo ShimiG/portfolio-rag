@@ -159,6 +159,10 @@ test('source numbers are checked and renumbered', () => {
   assert.deepEqual(readReply('**OUTCOME: Partial**\n\nA **is** B【2】.', 2), { outcome: 'partial', answer: 'A is B [1].', used: [1] });
 });
 
+test('a mark for "no source" is removed', () => {
+  assert.equal(readReply('OUTCOME: chat\nI am the AI assistant [N/A]. Ask me anything.', 3).answer, 'I am the AI assistant. Ask me anything.');
+});
+
 test('unusable replies are refused', () => {
   for (const bad of [undefined, null, '', 'Just text [1].', 'OUTCOME: great\nText [1].', 'OUTCOME: answered', 'OUTCOME: answered\nNo source.', 'OUTCOME: partial\nWrong source [7].']) {
     assert.equal(readReply(bad, 3), null, String(bad));
