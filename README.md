@@ -148,7 +148,7 @@ Measured through the same retriever the browser uses (project focus and duplicat
 | 2026-12-25, with the LinkedIn FAQ | 422 | 54% | 80% | 85% | 0.676 | 0 / 0 |
 | 2026-12-25, with this project's FAQ and README | 436 | 57% | 79% | 88% | 0.698 | 0 / 0 |
 | 2026-12-25, with Shimi's profile and 15 questions about it | 446 | 60% | 81% | 89% | 0.723 | 0 / 0 |
-| 2026-12-30, with the topic model and the story behind each project | 459 | 65% | 82% | 88% | 0.756 | 0 / 1 |
+| 2026-12-30, with the topic model and the story behind each project | 460 | 65% | 85% | 90% | 0.761 | 0 / 1 |
 
 The first two rows used threshold 0.68, the third 0.66, the fourth 0.67, the last 0.66. The number of scored questions grew from 40 to 42, 57 and then 60, as new documents and FAQs made pending questions answerable, and the expected passages of five questions were extended to include the new FAQ sections, so the rows are not a strict like-for-like comparison.
 
@@ -157,14 +157,16 @@ Per project, latest snapshot:
 | Project | recall@5 | MRR | Questions |
 | --- | --- | --- | --- |
 | Is It Real? | 86% | 0.67 | 7 |
-| Music Manager | 71% | 0.76 | 7 |
+| Music Manager | 86% | 0.76 | 7 |
 | Job Agents | 86% | 0.71 | 7 |
 | LinkedIn post pipeline | 83% | 0.69 | 6 |
-| readme-autoupdate | 67% | 0.69 | 6 |
-| Portfolio RAG chatbot | 100% | 0.85 | 5 |
+| readme-autoupdate | 83% | 0.75 | 6 |
+| Portfolio RAG chatbot | 80% | 0.82 | 5 |
 | General | 100% | 0.81 | 22 |
 
-Seven questions miss the top five: whether Is It Real? can say a photo is real, how to run Music Manager locally and what it is built with, whether Job Agents runs on local models, what the LinkedIn post pipeline costs, how readme-autoupdate keeps token costs low, and whether it can change code. In each case the right project comes back, and for five of the seven the passage is still among the eight that the AI model gets.
+Six questions miss the top five: whether Is It Real? can say a photo is real, how to run Music Manager locally, whether Job Agents runs on local models, what the LinkedIn post pipeline costs, whether readme-autoupdate can change code, and whether this chatbot indexes source code. In each case the right project comes back. Two of the six passages are still among the eight that the AI model gets.
+
+The latest numbers come from the build on GitHub, which makes the published index. Another machine rounds the 8-bit model's calculations differently, which moves one or two questions, so compare only runs from the same machine.
 
 ## Topic model
 
@@ -193,10 +195,10 @@ The build stops if the accuracy on the test questions is below 80%.
 
 | Eval, 60 questions | recall@1 | recall@3 | recall@5 | recall@8 | MRR |
 | --- | --- | --- | --- | --- | --- |
-| Without the topic model | 60% | 80% | 87% | 95% | 0.722 |
-| With it | 65% | 82% | 88% | 97% | 0.756 |
+| Without the topic model | 58% | 82% | 88% | 92% | 0.714 |
+| With it | 65% | 85% | 90% | 93% | 0.761 |
 
-Six questions moved up and one moved down. Values from 0.03 to 0.06 give nearly the same result, so the exact number matters little. The same questions were used to choose it and to measure it, so expect a smaller gain on new ones.
+Every build repeats this comparison in its run summary. Values from 0.03 to 0.06 give nearly the same result, so the exact number matters little. The same questions were used to choose it and to measure it, so expect a smaller gain on new ones.
 
 If `topics.json` cannot be loaded, the search works without it.
 

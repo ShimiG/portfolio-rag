@@ -29,7 +29,7 @@ Portfolio RAG chatbot has these limitations, as measured or stated in its README
 
 - The AI model can be wrong. Every factual answer links to its sources so it can be checked.
 - The free plan allows 250 questions a day for all visitors together. After that the chat shows passages until midnight UTC.
-- Search quality was measured on 60 answerable questions. The right passage is among the eight sent to the AI model for 97% of them (measured on 2026-12-30).
+- Search quality was measured on 60 answerable questions. The right passage is among the eight sent to the AI model for 93% of them (measured on 2026-12-30).
 - The topic model learned from only 200 example questions and is sometimes wrong, so it only nudges the search.
 - The first time the panel opens, the browser downloads about 60 MB before compression: the model (33 MB), the ONNX runtime (26 MB) and the index. Later visits use the browser cache.
 - The search understands English only.
