@@ -816,6 +816,9 @@
         }
       ]
     },
+    { "id": "ideas-who", "question": "who came up with the project ideas?", "project": null, "expected": [{ "projectId": "general", "section": "Where my project ideas came from" }] },
+    { "id": "ideas-real", "question": "What was the motivation behind Is It Real??", "project": null, "expected": [{ "projectId": "general", "section": "Why I built Is It Real?" }] },
+    { "id": "ideas-jobs", "question": "Why did Shimi build Job Agents?", "project": null, "expected": [{ "projectId": "general", "section": "Why I built Job Agents" }] },
     {
       "id": "none-1",
       "question": "What is the capital of France?",

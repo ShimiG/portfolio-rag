@@ -1,5 +1,5 @@
 /** The statistics page as HTML. No scripts, and nothing loaded from elsewhere. */
-import { PROJECTS } from '../../config.js';
+import { PROJECTS, TOPICS } from '../../config.js';
 
 const OUTCOMES = {
   answered: 'Answered',
@@ -12,6 +12,7 @@ const OUTCOMES = {
 };
 const MODEL_NAMES = { gemma: 'Gemma 4 26B', glm: 'GLM 4.7 Flash (backup)', 'gpt-oss': 'gpt-oss-20b' };
 const NAMES = new Map(PROJECTS.map((p) => [p.id, p.name]));
+const TOPIC_NAMES = new Map(TOPICS.map((t) => [t.id, t.name]));
 
 /** Every value goes through here: questions are typed by strangers. */
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -87,7 +88,7 @@ summary{cursor:pointer}
  * @param {number[]} ranges periods to choose from, in days
  */
 export function renderStats(stats, ranges) {
-  const { days, daily, outcomes, projects, models, speed, today, busyDays, unanswered } = stats;
+  const { days, daily, outcomes, projects, topics, models, speed, today, busyDays, unanswered } = stats;
   const total = daily.reduce((sum, d) => sum + d.count, 0);
   const got = outcomes.filter((o) => o.name === 'answered' || o.name === 'partial').reduce((sum, o) => sum + o.count, 0);
   const named = (rows, names) => rows.map((r) => ({ ...r, name: names(r.name) }));
@@ -107,6 +108,7 @@ ${tile("Today's limit", `${today.asked} of ${today.limit}`, `about ${percent(tod
 </div>
 <section><h2>Questions per day</h2>${dailyChart(daily)}</section>
 <section><h2>What happened to them</h2>${bars(named(outcomes, (n) => OUTCOMES[n] ?? n), total)}</section>
+<section><h2>What they were about</h2>${bars(named(topics, (n) => TOPIC_NAMES.get(n) ?? n), topics.reduce((sum, t) => sum + t.count, 0))}<p class="muted">Guessed by the chatbot's own topic model, which is sometimes wrong. Questions from before it was added are not counted here.</p></section>
 <section><h2>Projects named in the question</h2>${bars(named(projects, (n) => (n === '' ? 'No project named' : (NAMES.get(n) ?? n))), total)}<p class="muted">A question can name more than one project.</p></section>
 <section><h2>Model that answered</h2>${bars(named(models, (n) => MODEL_NAMES[n] ?? n), models.reduce((sum, m) => sum + m.count, 0))}</section>
 <section><h2>Questions the documents do not cover</h2>

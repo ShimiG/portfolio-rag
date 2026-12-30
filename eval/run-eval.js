@@ -19,14 +19,16 @@
  *   node eval/run-eval.js --model minilm --chunk 200 --overlap 0.1
  *   node eval/run-eval.js --sweep              compare models, sizes, overlaps
  *   node eval/run-eval.js --focus none         project focus: filter, boost or none
+ *   node eval/run-eval.js --topic-boost 0      without the topic model
  *   node eval/run-eval.js --min-recall 0.8     exit 1 if recall@5 drops below
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { MODEL, MODELS, CHUNKING, RETRIEVAL, PROJECTS } from '../config.js';
+import { MODEL, MODELS, CHUNKING, RETRIEVAL, PROJECTS, TOPICS } from '../config.js';
 import { createRetriever } from '../src/retriever.js';
+import { createTopicModel } from '../src/topic-model.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MRR_DEPTH = 10;
@@ -116,14 +118,28 @@ async function indexFor(modelKey, chunking) {
   return { model, index };
 }
 
+/** The model from `npm run train:topics`. It only fits the embedding model it was trained with. */
+async function topicModelFor(embedder) {
+  if (embedder.model !== MODEL) return null;
+  const file = path.join(REPO_ROOT, 'dist', 'topics.json');
+  const json = await fs.readFile(file, 'utf8').catch(() => {
+    throw new Error('dist/topics.json is missing. Run npm run train:topics first.');
+  });
+  return createTopicModel({ trained: JSON.parse(json), embedder, projects: PROJECTS });
+}
+
 /**
  * Runs every scored question through the same retriever the browser uses,
  * so project focus and duplicate collapsing are part of what is measured.
  */
 export async function evaluate(modelKey, chunking, questions, settings = RETRIEVAL) {
-  const { model, index } = await indexFor(modelKey, chunking);
+  return evaluateIndex(await indexFor(modelKey, chunking), questions, settings);
+}
+
+/** The same for an index that is already built, to compare search settings. */
+async function evaluateIndex({ model, index }, questions, settings) {
   const embedder = await embedderFor(model);
-  const retriever = createRetriever({ index, embedder, projects: PROJECTS, settings });
+  const retriever = createRetriever({ index, embedder, projects: PROJECTS, settings, topicModel: await topicModelFor(embedder), topics: TOPICS });
   const results = [];
   for (const question of questions.filter((q) => !q.pending)) {
     const { results: ranked } = await retriever.retrieve(question.question, { k: MRR_DEPTH });
@@ -168,6 +184,7 @@ async function main() {
       sweep: { type: 'boolean' },
       'min-recall': { type: 'string' },
       focus: { type: 'string' },
+      'topic-boost': { type: 'string' },
     },
   });
   const questions = await loadQuestions();
@@ -204,9 +221,15 @@ async function main() {
     overlap: values.overlap ? Number(values.overlap) : CHUNKING.overlap,
   };
   const threshold = values.threshold ? Number(values.threshold) : RETRIEVAL.threshold;
-  const settings = { ...RETRIEVAL, threshold, projectFocus: values.focus ?? RETRIEVAL.projectFocus };
-  const run = await evaluate(key, chunking, questions, settings);
+  const settings = { ...RETRIEVAL, threshold, projectFocus: values.focus ?? RETRIEVAL.projectFocus, topicBoost: Number(values['topic-boost'] ?? RETRIEVAL.topicBoost) };
+  const built = await indexFor(key, chunking);
+  const run = await evaluateIndex(built, questions, settings);
   const s = printReport(`${key}, chunk ${chunking.maxTokens}, overlap ${chunking.overlap}, focus ${settings.projectFocus}`, run, threshold, questions);
+  if (settings.topicBoost > 0) {
+    // Shows on every build whether the topic model still helps.
+    const without = summarize((await evaluateIndex(built, questions, { ...settings, topicBoost: 0 })).results, threshold);
+    console.log(`  without the topic model: ${KS.map((k) => `recall@${k} ${pct(without.recall[k])}`).join('  ')}  MRR ${without.mrr.toFixed(3)}`);
+  }
   if (values['min-recall'] && s.recall[5] < Number(values['min-recall'])) {
     console.error(`recall@5 ${pct(s.recall[5])} is below the agreed minimum ${pct(Number(values['min-recall']))}`);
     process.exit(1);

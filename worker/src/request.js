@@ -1,5 +1,5 @@
 /** Reads and checks what the browser sent. */
-import { RETRIEVAL } from '../../config.js';
+import { RETRIEVAL, TOPICS } from '../../config.js';
 import { LIMITS } from './limits.js';
 import { MODELS } from './models.js';
 
@@ -31,7 +31,7 @@ function asQuestion(value) {
 
 /**
  * @param {Request} request
- * @returns {Promise<{ question: string, passages: string[], previous: string[], model?: string, test: boolean } | null>} null when anything is wrong with it
+ * @returns {Promise<{ question: string, passages: string[], previous: string[], model?: string, topic: string | null, test: boolean } | null>} null when anything is wrong with it
  */
 export async function readQuestion(request) {
   const body = await readBody(request);
@@ -57,6 +57,9 @@ export async function readQuestion(request) {
   // Used by the answer tests to compare models. Only listed ones are allowed.
   const model = data.model;
   if (model !== undefined && !(typeof model === 'string' && Object.hasOwn(MODELS, model))) return null;
+  // Only for the statistics. An unknown topic, for example from a page that
+  // was open during an update, is no reason to refuse the question.
+  const topic = TOPICS.find((t) => t.id === data.topic)?.id ?? null;
   // `test` marks the answer tests, which the statistics leave out.
-  return { question, passages: [...new Set(passages)], previous: earlier, model, test: data.test === true };
+  return { question, passages: [...new Set(passages)], previous: earlier, model, topic, test: data.test === true };
 }

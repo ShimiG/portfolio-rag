@@ -18,14 +18,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { MODEL, PROJECTS, RETRIEVAL } from '../config.js';
+import { MODEL, PROJECTS, TOPICS, RETRIEVAL } from '../config.js';
 import { createRetriever } from '../src/retriever.js';
+import { createTopicModel } from '../src/topic-model.js';
 import { LIMITS } from '../worker/src/limits.js';
 import { matches } from './run-eval.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'https://shimig.github.io';
 const INDEX = `${ORIGIN}/portfolio-rag/vectors.json`;
+const TOPIC_MODEL = `${ORIGIN}/portfolio-rag/topics.json`;
 const PAUSE_MS = Math.ceil(60_000 / LIMITS.perMinute) + 500;
 const FACTUAL = ['answered', 'partial'];
 
@@ -110,7 +112,9 @@ async function main() {
   env.cacheDir = path.join(REPO_ROOT, '.cache', 'models');
   const { createEmbedder } = await import('../src/embedder.js');
   const index = await (await fetch(INDEX)).json();
-  const retriever = createRetriever({ index, embedder: await createEmbedder(pipeline, MODEL), projects: PROJECTS, settings: RETRIEVAL });
+  const embedder = await createEmbedder(pipeline, MODEL);
+  const topicModel = createTopicModel({ trained: await (await fetch(TOPIC_MODEL)).json(), embedder, projects: PROJECTS });
+  const retriever = createRetriever({ index, embedder, projects: PROJECTS, settings: RETRIEVAL, topicModel, topics: TOPICS });
 
   const rows = [];
   for (const q of questions) {

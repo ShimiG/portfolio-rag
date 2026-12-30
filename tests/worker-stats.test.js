@@ -95,3 +95,16 @@ test('an unknown period falls back to 30 days', async () => {
   assert.match((await open({ query: '?days=9999' })).body, /in the last 30 days/);
   assert.equal((await open({ method: 'POST' })).code, 405);
 });
+
+test('topics are counted by name, also in a table from before topics existed', async () => {
+  const sql = memorySql();
+  sql.exec('CREATE TABLE questions (id INTEGER PRIMARY KEY, at TEXT NOT NULL, outcome TEXT NOT NULL, projects TEXT NOT NULL, ms INTEGER NOT NULL, model TEXT, tokens_in INTEGER, tokens_out INTEGER, test INTEGER NOT NULL DEFAULT 0)');
+  sql.exec("INSERT INTO questions (at, outcome, projects, ms) VALUES ('2027-01-09T12:00:00.000Z', 'answered', '', 5)");
+  const store = createUsageStore(sql);
+  store.record({ ...entry, topic: 'fit' }, NOW);
+  store.record({ ...entry, topic: 'fit' }, NOW);
+  const { topics, outcomes } = store.stats(7, NOW);
+  assert.deepEqual(topics.map((t) => ({ ...t })), [{ name: 'fit', count: 2 }]);
+  assert.equal(outcomes[0].count, 3);
+  assert.match((await open({ store })).body, /Hiring fit/);
+});
