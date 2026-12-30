@@ -278,3 +278,9 @@ test('a question in Hebrew is answered in Hebrew, with its translation as help',
   const plain = await ask({ question: 'Is it released?', passages: [KEY], english: 'Something else' });
   assert.doesNotMatch(plain.prompts[0].messages[1].content, /Something else|writes Hebrew/);
 });
+
+test('a suggestion the visitor just asked is left out', async () => {
+  const suggest = async (next) => (await ask({ question: 'Are you on his side?', passages: [KEY], previous: ['why should I hire him then?'] }, { replies: [`OUTCOME: chat\nSure.\nTRY: ${next}`] })).json.suggestion;
+  assert.equal(await suggest('Why should I hire Shimi?'), undefined);
+  assert.equal(await suggest('What does Shimi do at work?'), 'What does Shimi do at work?');
+});

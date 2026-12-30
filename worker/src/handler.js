@@ -17,6 +17,7 @@
  */
 import { PROJECTS } from '../../config.js';
 import { createProjectMatcher } from '../../src/project-focus.js';
+import { namePerson } from '../../src/person.js';
 import { answer } from './answer.js';
 import { BASICS } from './basics.js';
 import { LIVE_TOPIC, recentActivity } from './live-activity.js';
@@ -26,6 +27,13 @@ import { translate } from './translate.js';
 
 const findProjects = createProjectMatcher(PROJECTS);
 const PASSAGE_TIMEOUT_MS = 3000;
+
+const words = (text) => namePerson(text).toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+
+/** True when every word of the suggestion is in one earlier question: the visitor just asked that. */
+function alreadyAsked(suggestion, questions) {
+  return questions.some((q) => words(suggestion).every((w) => words(q).includes(w)));
+}
 
 /** @returns {Promise<object[]>} the passages that exist, in the order asked for */
 async function loadPassages(keys, site, fetchFn) {
@@ -117,5 +125,6 @@ export async function handle(request, env, { usage, ai, waitUntil, fetchFn = fet
     const { key, projectName, section, sourceUrl, live: isLive } = passages[i];
     return { key, projectName, section, sourceUrl, ...(isLive && { live: true }) };
   });
-  return reply(200, { status: 'answer', outcome, answer: result.answer, sources, ...(result.suggestion && { suggestion: result.suggestion }) });
+  const offer = result.suggestion && !alreadyAsked(result.suggestion, [input.question, ...input.previous]);
+  return reply(200, { status: 'answer', outcome, answer: result.answer, sources, ...(offer && { suggestion: result.suggestion }) });
 }
