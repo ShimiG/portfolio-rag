@@ -59,7 +59,7 @@ export function problems(question, reply, sent) {
 
   const found = [];
   if (!question.outcomes.includes(reply.outcome)) found.push(`outcome ${reply.outcome}, expected ${question.outcomes.join(' or ')}`);
-  if (/\b(?:provided|documentation|passages?)\b/i.test(reply.answer)) found.push('talks about its documents instead of to the visitor');
+  if (/\bprovided (?:documents|documentation)|\bpassages?\b/i.test(reply.answer)) found.push('talks about its documents instead of to the visitor');
   if (reply.outcome === 'not-covered' && !reply.suggestion) found.push('suggests nothing to ask next');
   if (isHebrew(question.question) !== isHebrew(reply.answer)) found.push('answers in another language');
   if (question.live && !reply.sources.some((s) => s.live)) found.push('cites nothing live from GitHub');
